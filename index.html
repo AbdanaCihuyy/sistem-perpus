@@ -1,0 +1,2756 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perpustakaan Sekolah</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        paper: {
+                            50: '#faf9f6',
+                            100: '#f4f1ea',
+                            200: '#e8e2d5',
+                            300: '#d5ccb8',
+                            400: '#b8ac94',
+                        },
+                        forest: {
+                            50: '#f2f7f4',
+                            100: '#e1ede6',
+                            600: '#2d6a4f',
+                            700: '#1b4332',
+                            800: '#143326',
+                            900: '#0d2219',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-paper-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col font-sans antialiased transition-colors duration-200">
+
+    <!-- Toast Notification Container (Pengganti alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Header Ringan & Bersih -->
+    <header class="bg-white dark:bg-slate-900 border-b border-paper-200 dark:border-slate-800 sticky top-0 z-30 transition-colors">
+        <div class="h-1.5 w-full bg-gradient-to-r from-forest-700 via-amber-700 to-forest-600"></div>
+
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-forest-700 p-2 rounded-xl text-white">
+                    <i data-lucide="book-open" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">Perpustakaan Sekolah</h1>
+                        <span id="cloud-sync-badge" title="Status Koneksi Cloud" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800">
+                            <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                            <span id="cloud-sync-text">Sync...</span>
+                        </span>
+                    </div>
+                    <p id="wib-date" class="text-[11px] text-slate-500 dark:text-slate-400">Memuat tanggal...</p>
+                </div>
+            </div>
+
+            <!-- Jam Digital Realtime WIB, Tema & Status -->
+            <div class="flex items-center gap-2">
+                <div class="bg-paper-100 dark:bg-slate-800 border border-paper-200 dark:border-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                    <span id="wib-clock" class="text-xs sm:text-sm font-mono font-semibold text-slate-800 dark:text-slate-100">00:00:00 WIB</span>
+                    <span id="library-status-pill" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-600 text-white">
+                        BUKA
+                    </span>
+                </div>
+
+                <!-- Tombol Toggle Tema Terang / Gelap -->
+                <button type="button" onclick="toggleColorTheme()" title="Ganti Tema Terang / Gelap"
+                    class="p-2 rounded-xl bg-paper-100 dark:bg-slate-800 hover:bg-paper-200 dark:hover:bg-slate-700 border border-paper-200 dark:border-slate-700 text-slate-700 dark:text-amber-300 transition">
+                    <i id="theme-icon-sun" data-lucide="sun" class="w-4 h-4 hidden"></i>
+                    <i id="theme-icon-moon" data-lucide="moon" class="w-4 h-4"></i>
+                </button>
+
+                <!-- Tombol Keluar Admin (Hanya muncul saat di Dashboard Admin) -->
+                <button id="header-exit-admin-btn" onclick="exitAdminMode()" class="hidden bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 text-xs font-semibold px-3 py-2 rounded-xl border border-red-200 dark:border-red-800 transition flex items-center gap-1.5">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    <span>Keluar Admin</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6">
+
+        <!-- ========================================== -->
+        <!-- 1. TAMPILAN LOGIN / REGISTRASI PENGUNJUNG  -->
+        <!-- ========================================== -->
+        <section id="view-login" class="max-w-sm mx-auto mt-4">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-paper-200 dark:border-slate-800 overflow-hidden transition-colors">
+                <div class="px-6 pt-6 pb-4 border-b border-paper-100 dark:border-slate-800 flex items-center justify-between">
+                    <div>
+                        <h2 id="login-card-title" class="text-lg font-bold text-slate-900 dark:text-white">Masuk Perpustakaan</h2>
+                        <p id="login-card-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">09.00 – 15.00 WIB</p>
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-forest-50 dark:bg-forest-900/50 text-forest-700 dark:text-emerald-400 flex items-center justify-center">
+                        <i id="login-header-icon" data-lucide="library" class="w-5 h-5"></i>
+                    </div>
+                </div>
+
+                <!-- Tampilan Khusus Saat Perpustakaan Tutup -->
+                <div id="closed-lock-view" class="hidden p-8 flex flex-col items-center text-center space-y-5">
+                    <div class="w-24 h-24 rounded-full bg-red-50 dark:bg-red-950/50 border-2 border-red-200 dark:border-red-800/70 flex items-center justify-center text-red-600 dark:text-red-400 shadow-sm">
+                        <i data-lucide="lock" class="w-12 h-12"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="text-base font-bold text-slate-900 dark:text-white">Perpustakaan Sedang Tutup</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Layanan pengunjung tidak tersedia saat ini.</p>
+                    </div>
+                    <button type="button" onclick="openAdminAuthModal()"
+                        class="w-full bg-forest-700 hover:bg-forest-800 text-white font-semibold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 text-xs shadow-sm">
+                        <i data-lucide="shield" class="w-4 h-4"></i>
+                        <span>Mode Admin</span>
+                    </button>
+                </div>
+
+                <form id="login-form" onsubmit="handleUserLogin(event)" class="p-6 space-y-4">
+                    <!-- Bar 1: Nama Lengkap -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nama Lengkap</label>
+                        <input type="text" id="input-fullname" required placeholder="Masukkan nama lengkap"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm transition"
+                            oninput="handleNameAutoFormatAndHint(this)">
+                        <p id="name-hint" class="text-[11px] text-forest-700 dark:text-emerald-400 font-medium mt-1 hidden">
+                            ✓ Akun terdaftar
+                        </p>
+                    </div>
+
+                    <!-- Nomor Telepon (HANYA muncul saat pendaftaran baru) -->
+                    <div id="phone-container">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nomor Telepon</label>
+                        <input type="tel" id="input-phone" inputmode="numeric" placeholder="08xxxxxxxxxx"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm font-mono transition"
+                            oninput="this.value = this.value.replace(/[^0-9+]/g, '')">
+                    </div>
+
+                    <!-- Peran (HANYA muncul saat pendaftaran baru) -->
+                    <div id="role-container">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Peran</label>
+                        <select id="input-role" onchange="toggleClassFields()"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm transition">
+                            <option value="Siswa">Siswa</option>
+                            <option value="Guru">Guru</option>
+                            <option value="Staf">Staf</option>
+                        </select>
+                    </div>
+
+                    <!-- Pilihan Kelas (Muncul jika Peran = Siswa & pendaftaran baru) -->
+                    <div id="class-fields" class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Kelas</label>
+                            <select id="input-grade"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm transition">
+                                <option value="10">10</option>
+                                <option value="11">11</option>
+                                <option value="12">12</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Rombel</label>
+                            <input type="text" id="input-class-letter" maxlength="10" placeholder="A / IPA 1"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm uppercase transition">
+                        </div>
+                    </div>
+
+                    <!-- Bar 2: PIN 6 Angka -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">PIN (6 Angka)</label>
+                        <input type="password" id="input-pin" required maxlength="6" pattern="\d{6}" inputmode="numeric" placeholder="••••••"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm tracking-widest font-mono transition">
+                    </div>
+
+                    <!-- Tombol Masuk Pengunjung -->
+                    <button type="submit" id="btn-visitor-submit"
+                        class="w-full bg-forest-700 hover:bg-forest-800 text-white font-semibold py-2.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+                        <span id="btn-visitor-submit-text">Daftar & Masuk</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+
+                    <!-- Tombol Mode Admin (HANYA di Login Page) -->
+                    <div class="pt-3 border-t border-paper-200 dark:border-slate-800">
+                        <button type="button" onclick="openAdminAuthModal()"
+                            class="w-full bg-paper-100 dark:bg-slate-800 hover:bg-paper-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium py-2 rounded-xl transition flex items-center justify-center gap-1.5 text-xs">
+                            <i data-lucide="shield" class="w-3.5 h-3.5 text-forest-700 dark:text-emerald-400"></i>
+                            <span>Mode Admin</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 2. DASHBOARD MODE PENGUNJUNG               -->
+        <!-- ========================================== -->
+        <section id="view-visitor" class="hidden space-y-5">
+            <!-- Kartu Profil Pengunjung -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-paper-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="relative cursor-pointer shrink-0" onclick="openAccountSettingsModal()" title="Ubah foto profil">
+                        <img id="visitor-avatar-img" src="" alt="Foto Profil" class="hidden w-12 h-12 rounded-full object-cover border border-paper-300 dark:border-slate-700">
+                        <div id="visitor-avatar-fallback" class="w-12 h-12 rounded-full bg-forest-100 dark:bg-forest-900/60 text-forest-800 dark:text-emerald-300 flex items-center justify-center font-bold text-base">
+                            U
+                        </div>
+                        <span class="absolute -bottom-0.5 -right-0.5 bg-forest-700 text-white p-1 rounded-full">
+                            <i data-lucide="camera" class="w-2.5 h-2.5"></i>
+                        </span>
+                    </div>
+
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 id="visitor-name" class="text-base font-bold text-slate-900 dark:text-white">Nama Pengunjung</h2>
+                            <span id="visitor-account-badge" class="text-[10px] px-2 py-0.5 rounded-full font-semibold">Terverifikasi</span>
+                        </div>
+                        <p id="visitor-role-info" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Siswa • Kelas 10 A</p>
+                        <p id="visitor-quota-info" class="text-[11px] text-slate-400 mt-0.5">Kuota ganti nama: 3x</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <button onclick="openAccountSettingsModal()" class="text-xs bg-paper-100 dark:bg-slate-800 hover:bg-paper-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 px-3 py-2 rounded-xl font-medium transition flex items-center gap-1.5">
+                        <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                        <span>Profil & PIN</span>
+                    </button>
+                    <button onclick="logoutVisitor()" class="text-xs bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 px-3 py-2 rounded-xl font-medium transition flex items-center gap-1.5">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span>Keluar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Banner Menunggu Verifikasi -->
+            <div id="pending-approval-banner" class="hidden bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs">
+                <i data-lucide="clock" class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"></i>
+                <span>Akun menunggu verifikasi admin.</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Form Pilih Aktivitas -->
+                <div id="visitor-activity-form-card" class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-paper-200 dark:border-slate-800 h-fit">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-3.5 flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-forest-700 dark:text-emerald-400"></i>
+                        <span>Catat Aktivitas</span>
+                    </h3>
+
+                    <form id="activity-form" onsubmit="submitActivity(event)" class="space-y-3.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Keperluan</label>
+                            <select id="activity-type" onchange="renderActivityInputs()"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm">
+                                <option value="Membaca di tempat">📖 Membaca di tempat</option>
+                                <option value="Meminjam buku">📚 Meminjam buku</option>
+                                <option value="Mengerjakan tugas">📝 Mengerjakan tugas</option>
+                                <option value="Diskusi / belajar bersama">👥 Diskusi / belajar bersama</option>
+                                <option value="Keperluan lainnya">✏️ Keperluan lainnya</option>
+                            </select>
+                        </div>
+
+                        <div id="dynamic-activity-inputs" class="space-y-3"></div>
+
+                        <button type="submit"
+                            class="w-full bg-forest-700 hover:bg-forest-800 text-white font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 text-sm">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            <span>Mulai</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Aktivitas Saya -->
+                <div id="visitor-activities-card" class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 shadow-sm border border-paper-200 dark:border-slate-800">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-3.5 flex items-center gap-2">
+                        <i data-lucide="clock" class="w-4 h-4 text-forest-700 dark:text-emerald-400"></i>
+                        <span>Aktivitas Saya</span>
+                    </h3>
+
+                    <div id="visitor-activities-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 3. DASHBOARD MODE ADMIN                    -->
+        <!-- ========================================== -->
+        <section id="view-admin" class="hidden space-y-5">
+            <!-- Header Admin -->
+            <div class="bg-forest-800 dark:bg-forest-900 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-amber-400 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded-md uppercase">Admin</span>
+                        <h2 class="text-base font-bold">Panel Perpustakaan</h2>
+                    </div>
+                    <p id="active-admin-staff-info" class="text-xs text-forest-100 mt-0.5">Staf: -</p>
+                </div>
+
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <div class="bg-forest-900/70 border border-forest-700 px-3 py-1.5 rounded-xl flex items-center gap-2">
+                        <span id="admin-lib-status-label" class="text-xs font-bold text-emerald-400">BUKA</span>
+                        <button onclick="openLibraryToggleModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-900 text-[11px] font-bold px-2.5 py-1 rounded-lg transition">
+                            Ubah
+                        </button>
+                    </div>
+
+                    <button onclick="exitAdminMode()" class="bg-forest-700 hover:bg-forest-600 text-white text-xs font-medium px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                        <span>Keluar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pengajuan Kuota Ganti Nama (+3x) -->
+            <div id="admin-name-quota-section" class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-blue-200 dark:border-blue-900 hidden">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+                    <i data-lucide="badge-check" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
+                    <span>Pengajuan Kuota Ganti Nama (+3x)</span>
+                </h3>
+                <div id="admin-name-quota-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+
+            <!-- Verifikasi Akun Baru -->
+            <div id="admin-pending-accounts-section" class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-amber-200 dark:border-amber-900 hidden">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+                    <i data-lucide="user-plus" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+                    <span>Verifikasi Akun Baru</span>
+                </h3>
+                <div id="admin-pending-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+
+            <!-- Kehadiran Aktif -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-paper-200 dark:border-slate-800">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i data-lucide="book-open-check" class="w-4 h-4 text-forest-700 dark:text-emerald-400"></i>
+                        <span>Kehadiran Aktif</span>
+                    </h3>
+                    <span class="text-[11px] text-slate-400">Tenggang waktu & arsip otomatis</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-paper-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 bg-paper-50 dark:bg-slate-800/70">
+                                <th class="py-2.5 px-3 rounded-tl-xl">Pengunjung</th>
+                                <th class="py-2.5 px-3">Keperluan</th>
+                                <th class="py-2.5 px-3">Masuk</th>
+                                <th class="py-2.5 px-3">Rencana</th>
+                                <th class="py-2.5 px-3">Status</th>
+                                <th class="py-2.5 px-3 rounded-tr-xl text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-activities-tbody" class="divide-y divide-paper-100 dark:divide-slate-800 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Daftar Anggota -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-paper-200 dark:border-slate-800">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4 text-forest-700 dark:text-emerald-400"></i>
+                    <span>Daftar Anggota</span>
+                </h3>
+
+                <div id="admin-users-directory" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+
+            <!-- Riwayat & Audit Staf -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-paper-200 dark:border-slate-800">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-3">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i data-lucide="archive" class="w-4 h-4 text-forest-700 dark:text-emerald-400"></i>
+                        <span>Riwayat & Log Staf</span>
+                    </h3>
+
+                    <div class="relative w-full sm:w-60">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="history-search-input" oninput="handleHistorySearch(this.value)"
+                            placeholder="Cari nama / staf..."
+                            class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-xs">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-paper-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 bg-paper-50 dark:bg-slate-800/70">
+                                <th class="py-2.5 px-3 rounded-tl-xl">Nama</th>
+                                <th class="py-2.5 px-3">Aktivitas</th>
+                                <th class="py-2.5 px-3">Mulai</th>
+                                <th class="py-2.5 px-3">Selesai</th>
+                                <th class="py-2.5 px-3 rounded-tr-xl">Catatan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-history-tbody" class="divide-y divide-paper-100 dark:divide-slate-800 text-xs sm:text-sm"></tbody>
+                    </table>
+                </div>
+
+                <div id="history-pagination" class="mt-3 pt-2.5 border-t border-paper-100 dark:border-slate-800 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
+                    <span id="history-page-info">0 riwayat</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-hist-prev" onclick="changeHistoryPage(-1)" class="px-2.5 py-1 rounded-lg border border-paper-300 dark:border-slate-700 hover:bg-paper-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none">Prev</button>
+                        <button id="btn-hist-next" onclick="changeHistoryPage(1)" class="px-2.5 py-1 rounded-lg border border-paper-300 dark:border-slate-700 hover:bg-paper-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none">Next</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Minimalis -->
+    <footer class="mt-auto border-t border-paper-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-400 text-xs transition-colors">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex justify-between items-center">
+            <p>made by abdana in 2026</p>
+            <p>WIB</p>
+        </div>
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- MODAL PENGATURAN PROFIL PENGUNJUNG         -->
+    <!-- ========================================== -->
+    <div id="modal-account-settings" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 shadow-lg border border-paper-200 dark:border-slate-800 my-8">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Profil & Keamanan</h3>
+                <button type="button" onclick="closeAccountSettingsModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none">&times;</button>
+            </div>
+            
+            <form onsubmit="saveAccountSettings(event)" class="space-y-3.5">
+                <!-- Foto Profil -->
+                <div class="p-3 rounded-xl bg-paper-50 dark:bg-slate-800/70 border border-paper-200 dark:border-slate-700 flex items-center gap-3.5">
+                    <div class="shrink-0">
+                        <img id="modal-preview-img" src="" alt="Preview" class="hidden w-12 h-12 rounded-full object-cover border border-paper-300 dark:border-slate-700">
+                        <div id="modal-preview-fallback" class="w-12 h-12 rounded-full bg-forest-100 dark:bg-forest-900/60 text-forest-800 dark:text-emerald-300 flex items-center justify-center font-bold text-base">U</div>
+                    </div>
+                    <div class="flex-grow space-y-1">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Foto Profil</label>
+                        <input type="file" id="edit-photo-file" accept="image/*" onchange="handlePhotoFileChange(event)"
+                            class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-forest-700 file:text-white hover:file:bg-forest-800 cursor-pointer">
+                        <button type="button" id="btn-remove-photo" onclick="removeProfilePhoto()" class="hidden text-[11px] text-red-600 dark:text-red-400 hover:underline">
+                            Hapus foto
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ganti Nama (Kuota 3x + Ajukan Admin) -->
+                <div class="p-3 rounded-xl bg-paper-50/70 dark:bg-slate-800/50 border border-paper-200 dark:border-slate-700 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Nama Lengkap</label>
+                        <span id="modal-rename-quota-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                            Sisa: 3x
+                        </span>
+                    </div>
+                    <input type="text" id="edit-fullname" oninput="autoCapitalizeInput(this)"
+                        class="w-full px-3 py-2 rounded-xl border border-paper-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-forest-600">
+                    <div id="request-quota-box" class="hidden pt-1">
+                        <button type="button" id="btn-request-rename-quota" onclick="requestRenameQuotaFromAdmin()"
+                            class="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                            <span>Ajukan +3x Kuota ke Admin</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Nomor Telepon -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nomor Telepon</label>
+                    <input type="tel" id="edit-phone" inputmode="numeric" placeholder="08xxxxxxxxxx"
+                        oninput="this.value = this.value.replace(/[^0-9+]/g, '')"
+                        class="w-full px-3 py-2 rounded-xl border border-paper-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-forest-600">
+                </div>
+
+                <!-- Peran & Kelas -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Peran</label>
+                    <select id="edit-role" onchange="toggleEditClassFields()"
+                        class="w-full px-3 py-2 rounded-xl border border-paper-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm">
+                        <option value="Siswa">Siswa</option>
+                        <option value="Guru">Guru</option>
+                        <option value="Staf">Staf</option>
+                    </select>
+                </div>
+
+                <div id="edit-class-fields" class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Kelas</label>
+                        <select id="edit-grade" class="w-full px-3 py-2 rounded-xl border border-paper-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm">
+                            <option value="10">10</option>
+                            <option value="11">11</option>
+                            <option value="12">12</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Rombel</label>
+                        <input type="text" id="edit-class-letter" maxlength="10" placeholder="A - Z"
+                            class="w-full px-3 py-2 rounded-xl border border-paper-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm uppercase">
+                    </div>
+                </div>
+
+                <!-- Ganti PIN -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">PIN (6 Angka)</label>
+                    <input type="text" id="edit-pin" required maxlength="6" pattern="\d{6}" inputmode="numeric" placeholder="6 digit"
+                        class="w-full px-3 py-2 rounded-xl border border-paper-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-forest-600">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeAccountSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs bg-forest-700 text-white hover:bg-forest-800 font-semibold">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL LOGIN MODE ADMIN (2 LANGKAH)         -->
+    <!-- ========================================== -->
+    <div id="modal-admin-auth" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-lg border border-paper-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2 text-slate-900 dark:text-white">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-forest-700 dark:text-emerald-400"></i>
+                    <h3 class="text-base font-bold">Mode Admin</h3>
+                </div>
+                <span id="admin-step-indicator" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-paper-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">1 / 2</span>
+            </div>
+
+            <!-- LANGKAH 1: NAMA, TELEPON & PIN STAF -->
+            <form id="admin-step1-form" onsubmit="handleAdminStep1(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nama Staf</label>
+                    <input type="text" id="admin-staff-name" required placeholder="Nama lengkap staf"
+                        oninput="handleAdminStaffNameInput(this)"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm">
+                    <p id="admin-staff-name-hint" class="text-[11px] text-forest-700 dark:text-emerald-400 mt-1 hidden">
+                        ✓ Staf terdaftar
+                    </p>
+                </div>
+
+                <div id="admin-staff-phone-container">
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nomor Telepon Staf</label>
+                    <input type="tel" id="admin-staff-phone" inputmode="numeric" placeholder="08xxxxxxxxxx"
+                        oninput="this.value = this.value.replace(/[^0-9+]/g, '')"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm font-mono">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">PIN Staf (6 Angka)</label>
+                    <input type="password" id="admin-staff-pin" required maxlength="6" pattern="\d{6}" inputmode="numeric" placeholder="••••••"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 font-mono tracking-widest text-sm focus:outline-none focus:ring-2 focus:ring-forest-600">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeAdminAuthModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs bg-forest-700 text-white hover:bg-forest-800 font-semibold">Lanjut</button>
+                </div>
+            </form>
+
+            <!-- LANGKAH 2: KODE KEAMANAN ADMIN -->
+            <form id="admin-step2-form" onsubmit="verifyAdminStep2(event)" class="space-y-3.5 hidden">
+                <div class="px-3 py-2 rounded-xl bg-forest-50 dark:bg-forest-950/60 border border-forest-100 dark:border-forest-800 text-xs text-forest-900 dark:text-emerald-200">
+                    Staf: <strong id="verified-staff-preview">-</strong>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Kode Admin</label>
+                    <input type="password" id="admin-pin-input" required maxlength="6" inputmode="numeric" placeholder="••••••"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-center font-mono tracking-widest text-base focus:outline-none focus:ring-2 focus:ring-forest-600">
+                </div>
+
+                <div class="flex justify-between items-center gap-2 pt-1">
+                    <button type="button" onclick="backToAdminStep1()" class="px-3 py-2 rounded-xl text-xs text-slate-600 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-slate-800">← Kembali</button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeAdminAuthModal()" class="px-3 py-2 rounded-xl text-xs text-slate-600 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-slate-800">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl text-xs bg-forest-700 text-white hover:bg-forest-800 font-semibold">Masuk</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL KONFIRMASI BUKA/TUTUP PERPUS MANUAL  -->
+    <!-- ========================================== -->
+    <div id="modal-library-toggle" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-lg border border-paper-200 dark:border-slate-800">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Status Perpustakaan</h3>
+            <p id="toggle-lib-desc" class="text-xs text-slate-500 dark:text-slate-400 mb-3"></p>
+            
+            <form onsubmit="confirmLibraryManualToggle(event)" class="space-y-3">
+                <input type="text" id="toggle-lib-note" placeholder="Catatan singkat (opsional)..."
+                    class="w-full px-3.5 py-2 rounded-xl border border-paper-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-forest-600">
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeLibraryToggleModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" id="btn-confirm-lib-toggle" class="px-4 py-2 rounded-xl text-xs bg-forest-700 text-white hover:bg-forest-800 font-semibold">Konfirmasi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL KONFIRMASI HENTIKAN AKTIVITAS        -->
+    <!-- ========================================== -->
+    <div id="modal-stop-activity" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-lg border border-paper-200 dark:border-slate-800">
+            <div class="flex items-center gap-2 text-slate-900 dark:text-white mb-1.5">
+                <i data-lucide="stop-circle" class="w-4 h-4 text-red-600 dark:text-red-400"></i>
+                <h3 class="text-sm font-bold">Hentikan Aktivitas?</h3>
+            </div>
+            <p id="stop-activity-desc" class="text-xs text-slate-600 dark:text-slate-300 mb-4">
+                Aktivitas akan dihentikan sekarang dan langsung tercatat ke riwayat perpustakaan.
+            </p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeStopActivityModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-slate-800">Batal</button>
+                <button type="button" onclick="confirmStopVisitorActivity()" class="px-4 py-2 rounded-xl text-xs bg-red-600 text-white hover:bg-red-700 font-semibold">Ya, Hentikan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL HAPUS ANGGOTA (2X KONFIRMASI)        -->
+    <!-- ========================================== -->
+    <div id="modal-delete-member" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-lg border border-paper-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2 text-red-700 dark:text-red-400">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <h3 class="text-sm font-bold">Hapus Anggota</h3>
+                </div>
+                <span id="delete-member-step-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300">Konfirmasi 1 / 2</span>
+            </div>
+
+            <!-- Konfirmasi Tahap 1 -->
+            <div id="delete-member-step1" class="space-y-3">
+                <p id="delete-member-step1-text" class="text-xs text-slate-600 dark:text-slate-300">
+                    Apakah Anda yakin ingin menghapus anggota ini dari daftar perpustakaan?
+                </p>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeDeleteMemberModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="button" onclick="proceedDeleteMemberStep2()" class="px-4 py-2 rounded-xl text-xs bg-amber-600 text-white hover:bg-amber-700 font-semibold">Lanjut Konfirmasi</button>
+                </div>
+            </div>
+
+            <!-- Konfirmasi Tahap 2 -->
+            <div id="delete-member-step2" class="space-y-3 hidden">
+                <div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs text-red-800 dark:text-red-200">
+                    <strong>Peringatan Akhir:</strong> Akun <span id="delete-member-name-final" class="font-bold"></span> akan dihapus permanen dan tindakan ini tercatat atas nama staf yang bertugas.
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeDeleteMemberModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-paper-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="button" onclick="confirmDeleteMemberFinal()" class="px-4 py-2 rounded-xl text-xs bg-red-700 text-white hover:bg-red-800 font-semibold">Hapus Permanen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. KONEKSI SUPABASE CLOUD (MULTI-DEVICE SYNC)
+        // ==========================================
+        const SUPABASE_URL = "https://eimpkfpujxrjnziluocu.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_ueNq9OWuXzclTO5CY29ulg_LMnFRQ4p";
+        const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+            : null;
+
+        let isSupabaseConnected = false;
+        let syncDebounceTimer = null;
+
+        function refreshIcons() {
+            if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+        }
+
+        function updateCloudBadge(status, label) {
+            const badge = document.getElementById('cloud-sync-badge');
+            const dot = document.getElementById('cloud-sync-dot');
+            const text = document.getElementById('cloud-sync-text');
+            if (!badge || !dot || !text) return;
+
+            if (status === 'connected') {
+                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+            } else if (status === 'error') {
+                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+            } else {
+                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+            }
+            text.textContent = label;
+        }
+
+        // ==========================================
+        // 0B. PENGATURAN TEMA TERANG / GELAP
+        // ==========================================
+        function applyColorTheme(theme) {
+            const htmlEl = document.documentElement;
+            const sunIcon = document.getElementById('theme-icon-sun');
+            const moonIcon = document.getElementById('theme-icon-moon');
+
+            if (theme === 'dark') {
+                htmlEl.classList.add('dark');
+                if (sunIcon) sunIcon.classList.remove('hidden');
+                if (moonIcon) moonIcon.classList.add('hidden');
+            } else {
+                htmlEl.classList.remove('dark');
+                if (sunIcon) sunIcon.classList.add('hidden');
+                if (moonIcon) moonIcon.classList.remove('hidden');
+            }
+            localStorage.setItem('lib_color_theme', theme);
+        }
+
+        function toggleColorTheme() {
+            const isDark = document.documentElement.classList.contains('dark');
+            applyColorTheme(isDark ? 'light' : 'dark');
+        }
+
+        applyColorTheme(localStorage.getItem('lib_color_theme') || 'light');
+
+        // ==========================================
+        // 1. UTILITAS NORMALISASI NAMA & NOMOR TELEPON
+        // ==========================================
+        function toTitleCaseName(rawStr) {
+            if (!rawStr) return '';
+            return rawStr
+                .replace(/\s+/g, ' ')
+                .split(' ')
+                .map(word => word ? (word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()) : '')
+                .join(' ');
+        }
+
+        function normalizeNameKey(rawStr) {
+            return (rawStr || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        }
+
+        function normalizePhoneKey(rawPhone) {
+            let digits = (rawPhone || '').replace(/\D/g, '');
+            if (digits.startsWith('62')) {
+                digits = '0' + digits.slice(2);
+            }
+            return digits;
+        }
+
+        function autoCapitalizeInput(inputEl) {
+            const start = inputEl.selectionStart;
+            const end = inputEl.selectionEnd;
+            const formatted = toTitleCaseName(inputEl.value);
+            if (inputEl.value !== formatted) {
+                inputEl.value = formatted;
+                if (typeof start === 'number' && typeof end === 'number') {
+                    inputEl.setSelectionRange(start, end);
+                }
+            }
+        }
+
+        // ==========================================
+        // 2. STATE & PENYIMPANAN DATA (SUPABASE + CACHE LOKAL)
+        // ==========================================
+        const ADMIN_CODE = "220908";
+        const OVERDUE_WAIT_MS = 3 * 60 * 1000;
+        const ARCHIVE_DELAY_MS = 1 * 60 * 1000;
+        const HISTORY_PAGE_SIZE = 10;
+
+        let users = (JSON.parse(localStorage.getItem('lib_users')) || []).map(u => ({
+            ...u,
+            fullName: toTitleCaseName(u.fullName),
+            phone: u.phone || '',
+            renameQuota: typeof u.renameQuota === 'number' ? u.renameQuota : 3,
+            renameRequestPending: Boolean(u.renameRequestPending),
+            profilePhoto: u.profilePhoto || ''
+        }));
+
+        let adminStaffAccounts = (JSON.parse(localStorage.getItem('lib_admin_staff')) || [
+            { id: 'adm1', fullName: 'Petugas Perpustakaan', phone: '081200000001', pin: '123456' }
+        ]).map(s => ({
+            ...s,
+            fullName: toTitleCaseName(s.fullName),
+            phone: s.phone || ''
+        }));
+
+        let activities = (JSON.parse(localStorage.getItem('lib_activities')) || []).map(a => ({
+            ...a,
+            overdueHoldUntil: a.overdueHoldUntil || null,
+            heldByAdmin: Boolean(a.heldByAdmin)
+        }));
+
+        let historyLogs = JSON.parse(localStorage.getItem('lib_history_logs')) || [];
+
+        let libraryScheduleState = JSON.parse(localStorage.getItem('lib_schedule_state')) || {
+            lastAutoState: null,
+            manualOverride: null
+        };
+
+        let currentUserId = sessionStorage.getItem('lib_current_user') || null;
+        let currentAdminStaffId = sessionStorage.getItem('lib_current_admin_staff') || null;
+        let pendingAdminStaffCandidate = null;
+        let isAdminMode = Boolean(currentAdminStaffId);
+
+        let pendingStopActivityId = null;
+        let pendingDeleteMemberId = null;
+        let tempModalPhotoData = '';
+        let historySearchQuery = '';
+        let historyCurrentPage = 1;
+        let searchDebounceTimer = null;
+
+        // Sinkronisasi penuh ke Supabase
+        async function syncAllToSupabase(deletedUserId = null, removedActivityIds = []) {
+            if (!supabaseClient) return;
+            try {
+                updateCloudBadge('syncing', 'Menyimpan...');
+
+                if (deletedUserId) {
+                    await supabaseClient.from('lib_users').delete().eq('id', deletedUserId);
+                }
+
+                if (removedActivityIds.length > 0) {
+                    await supabaseClient.from('lib_activities').delete().in('id', removedActivityIds);
+                }
+
+                if (users.length > 0) {
+                    const userRows = users.map(u => ({
+                        id: u.id,
+                        full_name: u.fullName,
+                        phone: u.phone || '',
+                        role: u.role,
+                        grade: u.grade || '',
+                        class_letter: u.classLetter || '',
+                        pin: u.pin,
+                        status: u.status,
+                        is_online: Boolean(u.isOnline),
+                        rename_quota: typeof u.renameQuota === 'number' ? u.renameQuota : 3,
+                        rename_request_pending: Boolean(u.renameRequestPending),
+                        profile_photo: u.profilePhoto || ''
+                    }));
+                    const { error: uErr } = await supabaseClient.from('lib_users').upsert(userRows, { onConflict: 'id' });
+                    if (uErr) throw uErr;
+                }
+
+                if (adminStaffAccounts.length > 0) {
+                    const staffRows = adminStaffAccounts.map(s => ({
+                        id: s.id,
+                        full_name: s.fullName,
+                        phone: s.phone || '',
+                        pin: s.pin
+                    }));
+                    const { error: sErr } = await supabaseClient.from('lib_admin_staff').upsert(staffRows, { onConflict: 'id' });
+                    if (sErr) throw sErr;
+                }
+
+                if (activities.length > 0) {
+                    const actRows = activities.map(a => ({
+                        id: a.id,
+                        user_id: a.userId,
+                        type: a.type,
+                        detail: a.detail || '',
+                        book_title: a.bookTitle || '',
+                        start_time: a.startTime,
+                        planned_end: a.plannedEnd,
+                        actual_end: a.actualEnd,
+                        status: a.status,
+                        overdue_hold_until: a.overdueHoldUntil,
+                        held_by_admin: Boolean(a.heldByAdmin),
+                        admin_confirmed: Boolean(a.adminConfirmed),
+                        confirmed_by_staff: a.confirmedByStaff || '',
+                        pending_archive_at: a.pendingArchiveAt,
+                        previous_state: a.previousState || null,
+                        admin_note: a.adminNote || ''
+                    }));
+                    const { error: aErr } = await supabaseClient.from('lib_activities').upsert(actRows, { onConflict: 'id' });
+                    if (aErr) throw aErr;
+                }
+
+                if (historyLogs.length > 0) {
+                    const histRows = historyLogs.slice(0, 50).map(h => ({
+                        id: h.id,
+                        source_act_id: h.sourceActId || '',
+                        visitor_name: h.visitorName || '',
+                        activity_detail: h.activityDetail || '',
+                        status_text: h.statusText || '',
+                        online_time: h.onlineTime,
+                        offline_time: h.offlineTime,
+                        admin_note: h.adminNote || ''
+                    }));
+                    const { error: hErr } = await supabaseClient.from('lib_history_logs').upsert(histRows, { onConflict: 'id' });
+                    if (hErr) throw hErr;
+                }
+
+                const { error: schErr } = await supabaseClient.from('lib_schedule_state').upsert({
+                    id: 1,
+                    last_auto_state: libraryScheduleState.lastAutoState,
+                    manual_override: libraryScheduleState.manualOverride
+                }, { onConflict: 'id' });
+                if (schErr) throw schErr;
+
+                isSupabaseConnected = true;
+                updateCloudBadge('connected', 'Cloud Aktif');
+            } catch (err) {
+                console.warn('Supabase sync info:', err);
+                isSupabaseConnected = false;
+                updateCloudBadge('error', 'Setup SQL');
+            }
+        }
+
+        function saveData(options = {}) {
+            localStorage.setItem('lib_users', JSON.stringify(users));
+            localStorage.setItem('lib_admin_staff', JSON.stringify(adminStaffAccounts));
+            localStorage.setItem('lib_activities', JSON.stringify(activities));
+            localStorage.setItem('lib_history_logs', JSON.stringify(historyLogs));
+            localStorage.setItem('lib_schedule_state', JSON.stringify(libraryScheduleState));
+
+            syncAllToSupabase(options.deletedUserId || null, options.removedActivityIds || []);
+        }
+
+        // Ambil seluruh data terbaru dari Supabase agar terbaca di semua device
+        async function loadFromSupabase(silent = false) {
+            if (!supabaseClient) {
+                updateCloudBadge('error', 'Offline');
+                return;
+            }
+            try {
+                if (!silent) updateCloudBadge('syncing', 'Memuat...');
+
+                const [uRes, sRes, aRes, hRes, schRes] = await Promise.all([
+                    supabaseClient.from('lib_users').select('*'),
+                    supabaseClient.from('lib_admin_staff').select('*'),
+                    supabaseClient.from('lib_activities').select('*'),
+                    supabaseClient.from('lib_history_logs').select('*').order('offline_time', { ascending: false }).limit(200),
+                    supabaseClient.from('lib_schedule_state').select('*').eq('id', 1).maybeSingle()
+                ]);
+
+                if (uRes.error) throw uRes.error;
+                if (sRes.error) throw sRes.error;
+                if (aRes.error) throw aRes.error;
+                if (hRes.error) throw hRes.error;
+
+                if (uRes.data) {
+                    users = uRes.data.map(r => ({
+                        id: r.id,
+                        fullName: toTitleCaseName(r.full_name),
+                        phone: r.phone || '',
+                        role: r.role,
+                        grade: r.grade || '',
+                        classLetter: r.class_letter || '',
+                        pin: r.pin,
+                        status: r.status || 'pending',
+                        isOnline: Boolean(r.is_online),
+                        renameQuota: typeof r.rename_quota === 'number' ? r.rename_quota : 3,
+                        renameRequestPending: Boolean(r.rename_request_pending),
+                        profilePhoto: r.profile_photo || ''
+                    }));
+                }
+
+                if (sRes.data && sRes.data.length > 0) {
+                    adminStaffAccounts = sRes.data.map(r => ({
+                        id: r.id,
+                        fullName: toTitleCaseName(r.full_name),
+                        phone: r.phone || '',
+                        pin: r.pin
+                    }));
+                }
+
+                if (aRes.data) {
+                    activities = aRes.data.map(r => ({
+                        id: r.id,
+                        userId: r.user_id,
+                        type: r.type,
+                        detail: r.detail || '',
+                        bookTitle: r.book_title || '',
+                        startTime: Number(r.start_time) || Date.now(),
+                        plannedEnd: r.planned_end ? Number(r.planned_end) : null,
+                        actualEnd: r.actual_end ? Number(r.actual_end) : null,
+                        status: r.status || 'active',
+                        overdueHoldUntil: r.overdue_hold_until ? Number(r.overdue_hold_until) : null,
+                        heldByAdmin: Boolean(r.held_by_admin),
+                        adminConfirmed: Boolean(r.admin_confirmed),
+                        confirmedByStaff: r.confirmed_by_staff || '',
+                        pendingArchiveAt: r.pending_archive_at ? Number(r.pending_archive_at) : null,
+                        previousState: r.previous_state || null,
+                        adminNote: r.admin_note || ''
+                    }));
+                }
+
+                if (hRes.data) {
+                    historyLogs = hRes.data.map(r => ({
+                        id: r.id,
+                        sourceActId: r.source_act_id || '',
+                        visitorName: r.visitor_name || '',
+                        activityDetail: r.activity_detail || '',
+                        statusText: r.status_text || '',
+                        onlineTime: r.online_time ? Number(r.online_time) : null,
+                        offlineTime: r.offline_time ? Number(r.offline_time) : null,
+                        adminNote: r.admin_note || ''
+                    }));
+                }
+
+                if (schRes && schRes.data) {
+                    libraryScheduleState = {
+                        lastAutoState: schRes.data.last_auto_state || null,
+                        manualOverride: schRes.data.manual_override || null
+                    };
+                }
+
+                localStorage.setItem('lib_users', JSON.stringify(users));
+                localStorage.setItem('lib_admin_staff', JSON.stringify(adminStaffAccounts));
+                localStorage.setItem('lib_activities', JSON.stringify(activities));
+                localStorage.setItem('lib_history_logs', JSON.stringify(historyLogs));
+                localStorage.setItem('lib_schedule_state', JSON.stringify(libraryScheduleState));
+
+                isSupabaseConnected = true;
+                updateCloudBadge('connected', 'Cloud Aktif');
+                refreshActiveScreen();
+            } catch (err) {
+                console.warn('Gagal memuat dari Supabase:', err);
+                isSupabaseConnected = false;
+                updateCloudBadge('error', 'Setup SQL');
+            }
+        }
+
+        function setupSupabaseRealtime() {
+            if (!supabaseClient) return;
+            try {
+                supabaseClient
+                    .channel('perpustakaan-realtime-sync')
+                    .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+                        clearTimeout(syncDebounceTimer);
+                        syncDebounceTimer = setTimeout(() => {
+                            loadFromSupabase(true);
+                        }, 300);
+                    })
+                    .subscribe();
+            } catch (err) {
+                console.warn('Realtime subscription info:', err);
+            }
+        }
+
+        function refreshActiveScreen() {
+            syncUsersOnlineStatus();
+            const libOpen = isLibraryCurrentlyOpen();
+            updateLibraryStatusUI(libOpen);
+
+            if (!libOpen && !isAdminMode) {
+                enforceLibraryClosure('Otomatis Tutup');
+                return;
+            }
+
+            if (isAdminMode && getActiveAdminStaff()) {
+                renderAdminDashboard();
+            } else if (currentUserId && users.some(u => u.id === currentUserId) && libOpen) {
+                renderVisitorDashboard();
+            } else {
+                checkExistingNameHint();
+            }
+        }
+
+        function getActiveAdminStaff() {
+            return adminStaffAccounts.find(s => s.id === currentAdminStaffId) || null;
+        }
+
+        // ==========================================
+        // 3. SISTEM JAM REAL-TIME WIB & JADWAL 09-15
+        // ==========================================
+        function getWIBParts(timestamp = Date.now()) {
+            const d = new Date(timestamp);
+            const wibStr = d.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' });
+            const wibDate = new Date(wibStr);
+            const dateStr = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+            return {
+                hours: wibDate.getHours(),
+                minutes: wibDate.getMinutes(),
+                seconds: wibDate.getSeconds(),
+                dateStr
+            };
+        }
+
+        function formatWIBTime(timestamp) {
+            if (!timestamp) return '-';
+            return new Date(timestamp).toLocaleTimeString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }) + ' WIB';
+        }
+
+        function formatWIBDateTime(timestamp) {
+            if (!timestamp) return '-';
+            return new Date(timestamp).toLocaleString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }) + ' WIB';
+        }
+
+        function formatWIBDateOnly(timestamp) {
+            if (!timestamp) return '-';
+            return new Date(timestamp).toLocaleDateString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                weekday: 'short',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+        }
+
+        function isLibraryCurrentlyOpen(timestamp = Date.now()) {
+            const { hours, dateStr } = getWIBParts(timestamp);
+            const autoOpen = (hours >= 9 && hours < 15);
+
+            const currentAutoStr = autoOpen ? 'open' : 'closed';
+            if (libraryScheduleState.lastAutoState && libraryScheduleState.lastAutoState !== currentAutoStr) {
+                libraryScheduleState.manualOverride = null;
+            }
+            libraryScheduleState.lastAutoState = currentAutoStr;
+
+            if (libraryScheduleState.manualOverride && libraryScheduleState.manualOverride.dateStr === dateStr) {
+                return libraryScheduleState.manualOverride.isOpen;
+            }
+            return autoOpen;
+        }
+
+        function enforceLibraryClosure(reasonNote = 'Otomatis Tutup') {
+            let kickedAny = false;
+            const removedIds = [];
+            const now = Date.now();
+
+            activities.forEach(act => {
+                if (act.status === 'active') {
+                    act.actualEnd = now;
+                    act.status = act.type === 'Meminjam buku' ? 'returned_auto' : 'completed_auto';
+                    pushToPermanentHistory(act, reasonNote);
+                    removedIds.push(act.id);
+                    kickedAny = true;
+                }
+            });
+
+            activities = activities.filter(a => a.status === 'active' || a.pendingArchiveAt !== null);
+
+            users.forEach(u => {
+                if (u.isOnline) {
+                    u.isOnline = false;
+                    kickedAny = true;
+                }
+            });
+
+            if (currentUserId) {
+                currentUserId = null;
+                sessionStorage.removeItem('lib_current_user');
+                kickedAny = true;
+            }
+
+            if (kickedAny) {
+                saveData({ removedActivityIds: removedIds });
+            }
+
+            if (!isAdminMode) {
+                switchView('login');
+            }
+        }
+
+        function pushToPermanentHistory(act, extraNote = '') {
+            const existingIdx = historyLogs.findIndex(h => h.sourceActId === act.id);
+            const user = users.find(u => u.id === act.userId);
+            const visitorName = user ? `${user.fullName} (${getRoleLabel(user)})` : 'Pengunjung';
+            const staffTag = act.confirmedByStaff ? ` • Staf: ${act.confirmedByStaff}` : '';
+
+            const entry = {
+                id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                sourceActId: act.id,
+                visitorName: visitorName,
+                activityDetail: act.detail,
+                statusText: getPlainStatusText(act.status) + staffTag,
+                onlineTime: act.startTime,
+                offlineTime: act.actualEnd || Date.now(),
+                adminNote: extraNote || (act.confirmedByStaff ? `Staf: ${act.confirmedByStaff}` : '')
+            };
+
+            if (existingIdx === -1) {
+                historyLogs.unshift(entry);
+            } else {
+                historyLogs[existingIdx] = { ...historyLogs[existingIdx], ...entry };
+            }
+        }
+
+        function logAdminAuditAction(staffName, actionTitle, detailDesc, noteText = '') {
+            const now = Date.now();
+            historyLogs.unshift({
+                id: 'audit_' + now + '_' + Math.random().toString(36).substring(2, 6),
+                sourceActId: 'audit_' + now,
+                visitorName: `STAF: ${staffName}`,
+                activityDetail: actionTitle,
+                statusText: detailDesc,
+                onlineTime: now,
+                offlineTime: now,
+                adminNote: noteText || `Oleh ${staffName}`
+            });
+            saveData();
+        }
+
+        function updateClockAndAutoStatus() {
+            const now = Date.now();
+            const clockEl = document.getElementById('wib-clock');
+            const dateEl = document.getElementById('wib-date');
+
+            if (clockEl && dateEl) {
+                clockEl.textContent = formatWIBTime(now);
+                dateEl.textContent = new Date(now).toLocaleDateString('id-ID', {
+                    timeZone: 'Asia/Jakarta',
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric'
+                });
+            }
+
+            const libOpen = isLibraryCurrentlyOpen(now);
+            updateLibraryStatusUI(libOpen);
+
+            if (!libOpen) {
+                enforceLibraryClosure('Otomatis Tutup');
+            }
+
+            let hasChanges = false;
+            const removedIds = [];
+            const remainingActivities = [];
+
+            activities.forEach(act => {
+                if (act.status === 'active' && act.plannedEnd && now >= act.plannedEnd) {
+                    if (act.heldByAdmin) {
+                        remainingActivities.push(act);
+                        return;
+                    }
+
+                    if (!act.overdueHoldUntil) {
+                        act.overdueHoldUntil = now + OVERDUE_WAIT_MS;
+                        hasChanges = true;
+                        remainingActivities.push(act);
+                        return;
+                    }
+
+                    if (now >= act.overdueHoldUntil) {
+                        act.actualEnd = now;
+                        act.status = (act.type === 'Meminjam buku') ? 'returned_auto' : 'completed_auto';
+                        pushToPermanentHistory(act, 'Otomatis masuk riwayat setelah 3 menit melewati waktu rencana');
+                        removedIds.push(act.id);
+                        hasChanges = true;
+                        return;
+                    }
+                }
+
+                if (act.pendingArchiveAt && now >= act.pendingArchiveAt) {
+                    pushToPermanentHistory(act, act.adminNote || '');
+                    removedIds.push(act.id);
+                    hasChanges = true;
+                    return;
+                }
+
+                remainingActivities.push(act);
+            });
+
+            if (hasChanges) {
+                activities = remainingActivities;
+                syncUsersOnlineStatus();
+                saveData({ removedActivityIds: removedIds });
+                if (isAdminMode) {
+                    renderAdminDashboard();
+                } else if (currentUserId) {
+                    renderVisitorDashboard();
+                }
+            } else if (isAdminMode && activities.some(a => a.pendingArchiveAt || (a.overdueHoldUntil && !a.heldByAdmin))) {
+                renderAdminActivitiesTable();
+            }
+        }
+
+        function updateLibraryStatusUI(isOpen) {
+            const pill = document.getElementById('library-status-pill');
+            const adminStatusLabel = document.getElementById('admin-lib-status-label');
+            const closedLockView = document.getElementById('closed-lock-view');
+            const loginForm = document.getElementById('login-form');
+            const loginTitle = document.getElementById('login-card-title');
+            const loginSubtitle = document.getElementById('login-card-subtitle');
+            const loginHeaderIcon = document.getElementById('login-header-icon');
+
+            if (isOpen) {
+                if (pill) {
+                    pill.textContent = 'BUKA';
+                    pill.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-600 text-white';
+                }
+                if (adminStatusLabel) {
+                    adminStatusLabel.textContent = 'BUKA';
+                    adminStatusLabel.className = 'text-xs font-bold text-emerald-400';
+                }
+                if (closedLockView) closedLockView.classList.add('hidden');
+                if (loginForm) loginForm.classList.remove('hidden');
+                if (loginTitle) loginTitle.textContent = 'Masuk Perpustakaan';
+                if (loginSubtitle) loginSubtitle.textContent = '09.00 – 15.00 WIB';
+                if (loginHeaderIcon) loginHeaderIcon.setAttribute('data-lucide', 'library');
+                checkExistingNameHint();
+            } else {
+                if (pill) {
+                    pill.textContent = 'TUTUP';
+                    pill.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-red-600 text-white';
+                }
+                if (adminStatusLabel) {
+                    adminStatusLabel.textContent = 'TUTUP';
+                    adminStatusLabel.className = 'text-xs font-bold text-red-400';
+                }
+                if (closedLockView) closedLockView.classList.remove('hidden');
+                if (loginForm) loginForm.classList.add('hidden');
+                if (loginTitle) loginTitle.textContent = 'Perpustakaan Tutup';
+                if (loginSubtitle) loginSubtitle.textContent = 'Akses terkunci';
+                if (loginHeaderIcon) loginHeaderIcon.setAttribute('data-lucide', 'lock');
+            }
+            refreshIcons();
+        }
+
+        function syncUsersOnlineStatus() {
+            users.forEach(u => {
+                const hasActiveVisit = activities.some(a => a.userId === u.id && a.status === 'active');
+                u.isOnline = hasActiveVisit;
+            });
+        }
+
+        // ==========================================
+        // 4. NOTIFIKASI TOAST
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-forest-700 text-white',
+                error: 'bg-red-700 text-white',
+                warning: 'bg-amber-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-md text-xs font-medium flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300`;
+            toast.innerHTML = `
+                <span>${message}</span>
+                <button type="button" onclick="this.parentElement.remove()" class="text-white/70 hover:text-white text-base leading-none">&times;</button>
+            `;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // ==========================================
+        // 5. LOGIKA LOGIN & REGISTRASI PENGUNJUNG
+        // ==========================================
+        function toggleClassFields() {
+            if (!isLibraryCurrentlyOpen()) return;
+            const role = document.getElementById('input-role').value;
+            const classFields = document.getElementById('class-fields');
+            if (role === 'Siswa') {
+                classFields.classList.remove('hidden');
+            } else {
+                classFields.classList.add('hidden');
+            }
+        }
+
+        function handleNameAutoFormatAndHint(inputEl) {
+            autoCapitalizeInput(inputEl);
+            checkExistingNameHint();
+        }
+
+        function checkExistingNameHint() {
+            if (!isLibraryCurrentlyOpen()) return;
+            const nameKey = normalizeNameKey(document.getElementById('input-fullname').value);
+            const existing = users.find(u => normalizeNameKey(u.fullName) === nameKey);
+            const hint = document.getElementById('name-hint');
+            const phoneContainer = document.getElementById('phone-container');
+            const roleContainer = document.getElementById('role-container');
+            const classFields = document.getElementById('class-fields');
+            const submitBtnText = document.getElementById('btn-visitor-submit-text');
+
+            if (existing && nameKey.length > 0) {
+                hint.classList.remove('hidden');
+                phoneContainer.classList.add('hidden');
+                roleContainer.classList.add('hidden');
+                classFields.classList.add('hidden');
+                if (submitBtnText) submitBtnText.textContent = 'Masuk';
+            } else {
+                hint.classList.add('hidden');
+                phoneContainer.classList.remove('hidden');
+                roleContainer.classList.remove('hidden');
+                if (submitBtnText) submitBtnText.textContent = 'Daftar & Masuk';
+                toggleClassFields();
+            }
+        }
+
+        function handleUserLogin(e) {
+            e.preventDefault();
+
+            if (!isLibraryCurrentlyOpen()) {
+                showToast('Perpustakaan sedang tutup.', 'error');
+                return;
+            }
+
+            const rawName = document.getElementById('input-fullname').value.trim();
+            const formattedName = toTitleCaseName(rawName);
+            const nameKey = normalizeNameKey(formattedName);
+            const pin = document.getElementById('input-pin').value.trim();
+
+            if (!formattedName) {
+                showToast('Nama wajib diisi.', 'error');
+                return;
+            }
+
+            if (!/^\d{6}$/.test(pin)) {
+                showToast('PIN harus 6 digit angka.', 'error');
+                return;
+            }
+
+            const existingUser = users.find(u => normalizeNameKey(u.fullName) === nameKey);
+
+            if (existingUser) {
+                if (existingUser.status === 'rejected') {
+                    showToast('Akun ini ditolak oleh Admin.', 'error');
+                    return;
+                }
+                if (existingUser.pin === pin) {
+                    currentUserId = existingUser.id;
+                    sessionStorage.setItem('lib_current_user', currentUserId);
+                    showToast(`Selamat datang, ${existingUser.fullName}!`, 'success');
+                    switchView('visitor');
+                } else {
+                    showToast('PIN salah.', 'error');
+                }
+            } else {
+                const phone = normalizePhoneKey(document.getElementById('input-phone').value.trim());
+                if (phone.length < 8) {
+                    showToast('Nomor telepon wajib diisi (min. 8 digit).', 'error');
+                    document.getElementById('input-phone').focus();
+                    return;
+                }
+
+                const role = document.getElementById('input-role').value;
+                const grade = role === 'Siswa' ? document.getElementById('input-grade').value : '';
+                const classLetter = role === 'Siswa' ? (document.getElementById('input-class-letter').value.trim().toUpperCase() || 'A') : '';
+
+                const newUser = {
+                    id: 'u_' + Date.now(),
+                    fullName: formattedName,
+                    phone: phone,
+                    role,
+                    grade,
+                    classLetter,
+                    pin,
+                    status: 'pending',
+                    isOnline: false,
+                    renameQuota: 3,
+                    renameRequestPending: false,
+                    profilePhoto: ''
+                };
+
+                users.push(newUser);
+                saveData();
+                currentUserId = newUser.id;
+                sessionStorage.setItem('lib_current_user', currentUserId);
+                showToast('Akun terdaftar. Menunggu verifikasi admin.', 'info');
+                switchView('visitor');
+            }
+        }
+
+        function logoutVisitor() {
+            currentUserId = null;
+            sessionStorage.removeItem('lib_current_user');
+            document.getElementById('login-form').reset();
+            checkExistingNameHint();
+            switchView('login');
+            showToast('Keluar dari akun.', 'info');
+        }
+
+        // ==========================================
+        // 6. DASHBOARD PENGUNJUNG & PENGATURAN PROFIL
+        // ==========================================
+        function getRoleLabel(user) {
+            if (!user) return '-';
+            if (user.role === 'Siswa') {
+                return `Siswa • Kelas ${user.grade} ${user.classLetter}`;
+            }
+            return user.role;
+        }
+
+        function renderVisitorDashboard() {
+            if (!isLibraryCurrentlyOpen()) {
+                enforceLibraryClosure();
+                return;
+            }
+
+            const user = users.find(u => u.id === currentUserId);
+            if (!user) {
+                logoutVisitor();
+                return;
+            }
+
+            const avatarImg = document.getElementById('visitor-avatar-img');
+            const avatarFallback = document.getElementById('visitor-avatar-fallback');
+            if (user.profilePhoto) {
+                avatarImg.src = user.profilePhoto;
+                avatarImg.classList.remove('hidden');
+                avatarFallback.classList.add('hidden');
+            } else {
+                avatarImg.classList.add('hidden');
+                avatarFallback.classList.remove('hidden');
+                avatarFallback.textContent = user.fullName.charAt(0).toUpperCase();
+            }
+
+            document.getElementById('visitor-name').textContent = user.fullName;
+            const phoneDisplay = user.phone ? ` • ${user.phone}` : '';
+            document.getElementById('visitor-role-info').textContent = getRoleLabel(user) + phoneDisplay;
+
+            const quotaInfo = document.getElementById('visitor-quota-info');
+            if (user.renameQuota > 0) {
+                quotaInfo.textContent = `Kuota ganti nama: ${user.renameQuota}x`;
+            } else if (user.renameRequestPending) {
+                quotaInfo.textContent = 'Kuota habis • Menunggu konfirmasi admin';
+            } else {
+                quotaInfo.textContent = 'Kuota ganti nama habis (0x)';
+            }
+
+            const badge = document.getElementById('visitor-account-badge');
+            const pendingBanner = document.getElementById('pending-approval-banner');
+
+            if (user.status === 'approved') {
+                badge.textContent = 'Terverifikasi';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-800';
+                pendingBanner.classList.add('hidden');
+            } else {
+                badge.textContent = 'Menunggu Verifikasi';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-800';
+                pendingBanner.classList.remove('hidden');
+            }
+
+            renderActivityInputs();
+            renderVisitorActivitiesList();
+        }
+
+        function renderActivityInputs() {
+            const type = document.getElementById('activity-type').value;
+            const container = document.getElementById('dynamic-activity-inputs');
+            
+            const defaultFuture = new Date(Date.now() + 3600000);
+            const hh = String(defaultFuture.getHours()).padStart(2, '0');
+            const mm = String(defaultFuture.getMinutes()).padStart(2, '0');
+            const defaultTimeStr = `${hh}:${mm}`;
+
+            const defaultReturnDate = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
+
+            if (type === 'Meminjam buku') {
+                container.innerHTML = `
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Judul Buku</label>
+                        <input type="text" id="act-book-title" required placeholder="Contoh: Laskar Pelangi"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Kembali</label>
+                        <input type="date" id="act-return-date" required value="${defaultReturnDate}"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm">
+                    </div>
+                `;
+            } else if (type === 'Keperluan lainnya') {
+                container.innerHTML = `
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Keterangan</label>
+                        <input type="text" id="act-custom-detail" required placeholder="Tulis keperluan Anda..."
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Rencana Selesai (WIB)</label>
+                        <input type="time" id="act-planned-time" required value="${defaultTimeStr}"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm">
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Rencana Selesai (WIB)</label>
+                        <input type="time" id="act-planned-time" required value="${defaultTimeStr}"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-paper-300 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-forest-600 text-sm">
+                    </div>
+                `;
+            }
+        }
+
+        function submitActivity(e) {
+            e.preventDefault();
+            if (!isLibraryCurrentlyOpen()) {
+                enforceLibraryClosure();
+                return;
+            }
+
+            const hasOngoingAct = activities.some(a => a.userId === currentUserId && a.status === 'active');
+            if (hasOngoingAct) {
+                showToast('Selesaikan aktivitas saat ini terlebih dahulu.', 'warning');
+                renderVisitorActivitiesList();
+                return;
+            }
+
+            const type = document.getElementById('activity-type').value;
+            const now = Date.now();
+            let plannedEnd = null;
+            let bookTitle = '';
+            let detail = type;
+
+            if (type === 'Meminjam buku') {
+                bookTitle = document.getElementById('act-book-title').value.trim();
+                const dateVal = document.getElementById('act-return-date').value;
+                plannedEnd = new Date(`${dateVal}T15:00:00+07:00`).getTime();
+                detail = `Pinjam buku: "${bookTitle}"`;
+            } else {
+                if (type === 'Keperluan lainnya') {
+                    const customText = document.getElementById('act-custom-detail').value.trim();
+                    detail = `Lainnya: ${customText}`;
+                }
+                const timeVal = document.getElementById('act-planned-time').value;
+                const todayStr = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+                plannedEnd = new Date(`${todayStr}T${timeVal}:00+07:00`).getTime();
+
+                if (plannedEnd <= now) {
+                    showToast('Waktu rencana harus lebih dari sekarang.', 'warning');
+                    return;
+                }
+            }
+
+            const newAct = {
+                id: 'act_' + now,
+                userId: currentUserId,
+                type,
+                detail,
+                bookTitle,
+                startTime: now,
+                plannedEnd,
+                actualEnd: null,
+                status: 'active',
+                overdueHoldUntil: null,
+                heldByAdmin: false,
+                adminConfirmed: false,
+                confirmedByStaff: '',
+                pendingArchiveAt: null,
+                previousState: null
+            };
+
+            activities.unshift(newAct);
+            syncUsersOnlineStatus();
+            saveData();
+            showToast('Aktivitas dicatat.', 'success');
+            renderVisitorActivitiesList();
+        }
+
+        function getPlainStatusText(status) {
+            const map = {
+                'active': 'Aktif (Online)',
+                'stopped_by_user': 'Dihentikan Pengunjung',
+                'completed_auto': 'Selesai (Otomatis)',
+                'completed_manual': 'Sudah Keluar (Staf)',
+                'early_exit': 'Keluar Awal',
+                'late_exit': 'Keluar Telat',
+                'returned_auto': 'Dikembalikan (Otomatis)',
+                'returned_early': 'Dikembalikan Awal',
+                'returned_late': 'Dikembalikan Telat',
+                'returned_confirmed': 'Sudah Kembali (Staf)'
+            };
+            return map[status] || status;
+        }
+
+        function getStatusBadgeHTML(act) {
+            if (act.heldByAdmin) {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-800">Belum Keluar</span>`;
+            }
+            const map = {
+                'active': { text: 'Aktif', cls: 'bg-emerald-100 text-emerald-800' },
+                'stopped_by_user': { text: 'Dihentikan', cls: 'bg-slate-200 text-slate-700' },
+                'completed_auto': { text: 'Selesai', cls: 'bg-paper-200 text-slate-700' },
+                'completed_manual': { text: 'Sudah Keluar', cls: 'bg-blue-100 text-blue-800' },
+                'early_exit': { text: 'Keluar Awal', cls: 'bg-amber-100 text-amber-800' },
+                'late_exit': { text: 'Telat', cls: 'bg-orange-100 text-orange-800' },
+                'returned_auto': { text: 'Dikembalikan', cls: 'bg-paper-200 text-slate-700' },
+                'returned_early': { text: 'Keluar Awal', cls: 'bg-amber-100 text-amber-800' },
+                'returned_late': { text: 'Kembali Telat', cls: 'bg-red-100 text-red-800' },
+                'returned_confirmed': { text: 'Sudah Keluar', cls: 'bg-blue-100 text-blue-800' }
+            };
+            const item = map[act.status] || { text: act.status, cls: 'bg-slate-100 text-slate-800' };
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${item.cls}">${item.text}</span>`;
+        }
+
+        function renderVisitorActivitiesList() {
+            const listEl = document.getElementById('visitor-activities-list');
+            const formCard = document.getElementById('visitor-activity-form-card');
+            const activitiesCard = document.getElementById('visitor-activities-card');
+            const myActs = activities.filter(a => a.userId === currentUserId);
+            const hasActiveActivity = myActs.some(a => a.status === 'active');
+
+            if (formCard && activitiesCard) {
+                if (hasActiveActivity) {
+                    formCard.classList.add('hidden');
+                    activitiesCard.classList.remove('lg:col-span-7');
+                    activitiesCard.classList.add('lg:col-span-12');
+                } else {
+                    formCard.classList.remove('hidden');
+                    activitiesCard.classList.remove('lg:col-span-12');
+                    activitiesCard.classList.add('lg:col-span-7');
+                }
+            }
+
+            if (myActs.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">Belum ada aktivitas aktif.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = myActs.map(act => {
+                const isBookBorrow = act.type === 'Meminjam buku';
+                const planStr = isBookBorrow
+                    ? `Kembali: ${formatWIBDateOnly(act.plannedEnd)}`
+                    : `Selesai: ${formatWIBTime(act.plannedEnd)}`;
+
+                let actionAreaHTML = '';
+                if (act.status === 'active') {
+                    if (isBookBorrow) {
+                        actionAreaHTML = `
+                            <span class="mt-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-medium inline-flex items-center gap-1">
+                                <i data-lucide="shield-alert" class="w-3 h-3"></i>
+                                <span>Pengembalian wajib melalui petugas</span>
+                            </span>
+                        `;
+                    } else {
+                        actionAreaHTML = `
+                            <button type="button" onclick="openStopActivityModal('${act.id}')" class="mt-1 px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 text-[11px] font-semibold inline-flex items-center gap-1 transition">
+                                <i data-lucide="stop-circle" class="w-3 h-3"></i>
+                                <span>Hentikan Aktivitas</span>
+                            </button>
+                        `;
+                    }
+                }
+
+                return `
+                    <div class="p-3.5 rounded-xl border border-paper-200 dark:border-slate-800 bg-paper-50/50 dark:bg-slate-800/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
+                        <div>
+                            <div class="font-semibold text-slate-900 dark:text-white text-sm">${act.detail}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                ${formatWIBTime(act.startTime)} • ${planStr}
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end gap-1">
+                            ${getStatusBadgeHTML(act)}
+                            ${actionAreaHTML}
+                            ${act.adminConfirmed ? `<span class="text-[10px] text-forest-700 dark:text-emerald-400 font-medium">✓ ${act.confirmedByStaff || 'Admin'}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            refreshIcons();
+        }
+
+        function openStopActivityModal(actId) {
+            const act = activities.find(a => a.id === actId && a.userId === currentUserId);
+            if (!act) return;
+            if (act.type === 'Meminjam buku') {
+                showToast('Pengembalian buku harus melalui petugas perpustakaan.', 'warning');
+                return;
+            }
+            pendingStopActivityId = actId;
+            document.getElementById('stop-activity-desc').textContent =
+                `Hentikan "${act.detail}" sekarang? Data akan langsung masuk ke riwayat perpustakaan.`;
+            document.getElementById('modal-stop-activity').classList.remove('hidden');
+            refreshIcons();
+        }
+
+        function closeStopActivityModal() {
+            pendingStopActivityId = null;
+            document.getElementById('modal-stop-activity').classList.add('hidden');
+        }
+
+        function confirmStopVisitorActivity() {
+            if (!pendingStopActivityId) return;
+            const actIdx = activities.findIndex(a => a.id === pendingStopActivityId && a.userId === currentUserId);
+            if (actIdx === -1) {
+                closeStopActivityModal();
+                return;
+            }
+
+            const act = activities[actIdx];
+            const stoppedId = act.id;
+            act.actualEnd = Date.now();
+            act.status = 'stopped_by_user';
+
+            pushToPermanentHistory(act, 'Dihentikan mandiri oleh pengunjung');
+            activities.splice(actIdx, 1);
+
+            syncUsersOnlineStatus();
+            saveData({ removedActivityIds: [stoppedId] });
+            closeStopActivityModal();
+            renderVisitorActivitiesList();
+            showToast('Aktivitas dihentikan dan dicatat ke riwayat.', 'success');
+        }
+
+        // ==========================================
+        // MODAL PENGATURAN PROFIL PENGUNJUNG
+        // ==========================================
+        function openAccountSettingsModal() {
+            const user = users.find(u => u.id === currentUserId);
+            if (!user) return;
+
+            tempModalPhotoData = user.profilePhoto || '';
+            updateModalPhotoPreview(user.fullName, tempModalPhotoData);
+            document.getElementById('edit-photo-file').value = '';
+
+            const nameInput = document.getElementById('edit-fullname');
+            const quotaBadge = document.getElementById('modal-rename-quota-badge');
+            const reqBox = document.getElementById('request-quota-box');
+            const btnReq = document.getElementById('btn-request-rename-quota');
+
+            nameInput.value = user.fullName;
+
+            if (user.renameQuota > 0) {
+                nameInput.disabled = false;
+                nameInput.classList.remove('bg-paper-100', 'text-slate-400', 'cursor-not-allowed');
+                quotaBadge.textContent = `Sisa: ${user.renameQuota}x`;
+                quotaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800';
+                reqBox.classList.add('hidden');
+            } else {
+                nameInput.disabled = true;
+                nameInput.classList.add('bg-paper-100', 'text-slate-400', 'cursor-not-allowed');
+                quotaBadge.textContent = 'Habis (0x)';
+                quotaBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-md bg-red-100 text-red-800';
+                reqBox.classList.remove('hidden');
+
+                if (user.renameRequestPending) {
+                    btnReq.disabled = true;
+                    btnReq.innerHTML = '<span>⏳ Menunggu Konfirmasi Admin</span>';
+                    btnReq.className = 'w-full py-2 px-3 rounded-xl bg-paper-200 text-slate-600 text-xs font-semibold cursor-not-allowed flex items-center justify-center gap-1.5';
+                } else {
+                    btnReq.disabled = false;
+                    btnReq.innerHTML = '<i data-lucide="send" class="w-3.5 h-3.5"></i><span>Ajukan +3x Kuota ke Admin</span>';
+                    btnReq.className = 'w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5';
+                }
+            }
+
+            document.getElementById('edit-phone').value = user.phone || '';
+            document.getElementById('edit-role').value = user.role;
+            document.getElementById('edit-grade').value = user.grade || '10';
+            document.getElementById('edit-class-letter').value = user.classLetter || '';
+            document.getElementById('edit-pin').value = user.pin;
+            toggleEditClassFields();
+
+            document.getElementById('modal-account-settings').classList.remove('hidden');
+            refreshIcons();
+        }
+
+        function closeAccountSettingsModal() {
+            document.getElementById('modal-account-settings').classList.add('hidden');
+        }
+
+        function toggleEditClassFields() {
+            const role = document.getElementById('edit-role').value;
+            const fields = document.getElementById('edit-class-fields');
+            if (role === 'Siswa') fields.classList.remove('hidden');
+            else fields.classList.add('hidden');
+        }
+
+        function updateModalPhotoPreview(fullName, photoDataUrl) {
+            const imgEl = document.getElementById('modal-preview-img');
+            const fbEl = document.getElementById('modal-preview-fallback');
+            const removeBtn = document.getElementById('btn-remove-photo');
+
+            if (photoDataUrl) {
+                imgEl.src = photoDataUrl;
+                imgEl.classList.remove('hidden');
+                fbEl.classList.add('hidden');
+                removeBtn.classList.remove('hidden');
+            } else {
+                imgEl.classList.add('hidden');
+                fbEl.classList.remove('hidden');
+                fbEl.textContent = (fullName || 'U').charAt(0).toUpperCase();
+                removeBtn.classList.add('hidden');
+            }
+        }
+
+        function handlePhotoFileChange(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showToast('Pilih file gambar.', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 200;
+                    let w = img.width;
+                    let h = img.height;
+
+                    if (w > h) {
+                        if (w > maxSize) { h *= maxSize / w; w = maxSize; }
+                    } else {
+                        if (h > maxSize) { w *= maxSize / h; h = maxSize; }
+                    }
+
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    tempModalPhotoData = canvas.toDataURL('image/jpeg', 0.8);
+
+                    const user = users.find(u => u.id === currentUserId);
+                    updateModalPhotoPreview(user ? user.fullName : 'U', tempModalPhotoData);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeProfilePhoto() {
+            tempModalPhotoData = '';
+            document.getElementById('edit-photo-file').value = '';
+            const user = users.find(u => u.id === currentUserId);
+            updateModalPhotoPreview(user ? user.fullName : 'U', '');
+        }
+
+        function requestRenameQuotaFromAdmin() {
+            const user = users.find(u => u.id === currentUserId);
+            if (!user || user.renameQuota > 0) return;
+
+            user.renameRequestPending = true;
+            saveData();
+            openAccountSettingsModal();
+            renderVisitorDashboard();
+            showToast('Pengajuan kuota dikirim ke Admin.', 'info');
+        }
+
+        function saveAccountSettings(e) {
+            e.preventDefault();
+            const user = users.find(u => u.id === currentUserId);
+            if (!user) return;
+
+            const newPin = document.getElementById('edit-pin').value.trim();
+            if (!/^\d{6}$/.test(newPin)) {
+                showToast('PIN harus 6 digit angka.', 'error');
+                return;
+            }
+
+            const newPhone = normalizePhoneKey(document.getElementById('edit-phone').value.trim());
+            if (newPhone.length < 8) {
+                showToast('Nomor telepon minimal 8 digit.', 'error');
+                return;
+            }
+
+            const inputNameFormatted = toTitleCaseName(document.getElementById('edit-fullname').value.trim());
+            const oldNameKey = normalizeNameKey(user.fullName);
+            const newNameKey = normalizeNameKey(inputNameFormatted);
+
+            if (newNameKey !== oldNameKey) {
+                if (!inputNameFormatted) {
+                    showToast('Nama tidak boleh kosong.', 'error');
+                    return;
+                }
+                if (user.renameQuota <= 0) {
+                    showToast('Kuota ganti nama habis.', 'error');
+                    return;
+                }
+                const duplicate = users.find(u => u.id !== user.id && normalizeNameKey(u.fullName) === newNameKey);
+                if (duplicate) {
+                    showToast('Nama sudah digunakan pengguna lain.', 'error');
+                    return;
+                }
+
+                user.fullName = inputNameFormatted;
+                user.renameQuota = Math.max(0, user.renameQuota - 1);
+            }
+
+            user.profilePhoto = tempModalPhotoData;
+            user.phone = newPhone;
+            user.pin = newPin;
+            user.role = document.getElementById('edit-role').value;
+
+            if (user.role === 'Siswa') {
+                user.grade = document.getElementById('edit-grade').value;
+                user.classLetter = document.getElementById('edit-class-letter').value.trim().toUpperCase() || 'A';
+            } else {
+                user.grade = '';
+                user.classLetter = '';
+            }
+
+            saveData();
+            closeAccountSettingsModal();
+            renderVisitorDashboard();
+            showToast('Profil disimpan.', 'success');
+        }
+
+        // ==========================================
+        // 7. MODE ADMIN (2-LANGKAH LOGIN + AUDIT LOG STAF + KUOTA NAMA)
+        // ==========================================
+        function openAdminAuthModal() {
+            if (isAdminMode) {
+                exitAdminMode();
+                return;
+            }
+            pendingAdminStaffCandidate = null;
+            document.getElementById('admin-step1-form').reset();
+            document.getElementById('admin-step2-form').reset();
+            document.getElementById('admin-staff-name-hint').classList.add('hidden');
+            document.getElementById('admin-staff-phone-container').classList.remove('hidden');
+            document.getElementById('admin-step1-form').classList.remove('hidden');
+            document.getElementById('admin-step2-form').classList.add('hidden');
+            document.getElementById('admin-step-indicator').textContent = '1 / 2';
+            document.getElementById('modal-admin-auth').classList.remove('hidden');
+            refreshIcons();
+        }
+
+        function closeAdminAuthModal() {
+            document.getElementById('modal-admin-auth').classList.add('hidden');
+        }
+
+        function handleAdminStaffNameInput(inputEl) {
+            autoCapitalizeInput(inputEl);
+            const nameKey = normalizeNameKey(inputEl.value);
+            const existingStaff = adminStaffAccounts.find(s => normalizeNameKey(s.fullName) === nameKey);
+            const hint = document.getElementById('admin-staff-name-hint');
+            const phoneContainer = document.getElementById('admin-staff-phone-container');
+
+            if (existingStaff && nameKey.length > 0) {
+                hint.classList.remove('hidden');
+                if (existingStaff.phone) {
+                    phoneContainer.classList.add('hidden');
+                } else {
+                    phoneContainer.classList.remove('hidden');
+                }
+            } else {
+                hint.classList.add('hidden');
+                phoneContainer.classList.remove('hidden');
+            }
+        }
+
+        function handleAdminStep1(e) {
+            e.preventDefault();
+            const formattedName = toTitleCaseName(document.getElementById('admin-staff-name').value.trim());
+            const nameKey = normalizeNameKey(formattedName);
+            const staffPhone = normalizePhoneKey(document.getElementById('admin-staff-phone').value.trim());
+            const staffPin = document.getElementById('admin-staff-pin').value.trim();
+
+            if (!formattedName) {
+                showToast('Nama staf wajib diisi.', 'error');
+                return;
+            }
+            if (!/^\d{6}$/.test(staffPin)) {
+                showToast('PIN staf harus 6 digit angka.', 'error');
+                return;
+            }
+
+            const existingStaff = adminStaffAccounts.find(s => normalizeNameKey(s.fullName) === nameKey);
+            if (existingStaff) {
+                if (existingStaff.pin !== staffPin) {
+                    showToast('PIN staf salah.', 'error');
+                    return;
+                }
+                if (!existingStaff.phone) {
+                    if (staffPhone.length < 8) {
+                        showToast('Masukkan nomor telepon staf (min. 8 digit).', 'error');
+                        document.getElementById('admin-staff-phone').focus();
+                        return;
+                    }
+                    existingStaff.phone = staffPhone;
+                }
+                pendingAdminStaffCandidate = { ...existingStaff, isNew: false };
+            } else {
+                if (staffPhone.length < 8) {
+                    showToast('Masukkan nomor telepon staf (min. 8 digit).', 'error');
+                    document.getElementById('admin-staff-phone').focus();
+                    return;
+                }
+                pendingAdminStaffCandidate = {
+                    id: 'adm_' + Date.now(),
+                    fullName: formattedName,
+                    phone: staffPhone,
+                    pin: staffPin,
+                    isNew: true
+                };
+            }
+
+            const phoneLabel = pendingAdminStaffCandidate.phone ? ` (${pendingAdminStaffCandidate.phone})` : '';
+            document.getElementById('verified-staff-preview').textContent = pendingAdminStaffCandidate.fullName + phoneLabel;
+            document.getElementById('admin-step1-form').classList.add('hidden');
+            document.getElementById('admin-step2-form').classList.remove('hidden');
+            document.getElementById('admin-step-indicator').textContent = '2 / 2';
+            document.getElementById('admin-pin-input').value = '';
+            document.getElementById('admin-pin-input').focus();
+        }
+
+        function backToAdminStep1() {
+            document.getElementById('admin-step2-form').classList.add('hidden');
+            document.getElementById('admin-step1-form').classList.remove('hidden');
+            document.getElementById('admin-step-indicator').textContent = '1 / 2';
+        }
+
+        function verifyAdminStep2(e) {
+            e.preventDefault();
+            const code = document.getElementById('admin-pin-input').value.trim();
+
+            if (code !== ADMIN_CODE) {
+                showToast('Kode Admin salah.', 'error');
+                return;
+            }
+
+            if (!pendingAdminStaffCandidate) {
+                backToAdminStep1();
+                return;
+            }
+
+            if (pendingAdminStaffCandidate.isNew) {
+                adminStaffAccounts.push({
+                    id: pendingAdminStaffCandidate.id,
+                    fullName: pendingAdminStaffCandidate.fullName,
+                    phone: pendingAdminStaffCandidate.phone || '',
+                    pin: pendingAdminStaffCandidate.pin
+                });
+            }
+
+            currentAdminStaffId = pendingAdminStaffCandidate.id;
+            sessionStorage.setItem('lib_current_admin_staff', currentAdminStaffId);
+            isAdminMode = true;
+
+            const phoneInfo = pendingAdminStaffCandidate.phone ? ` • Telp: ${pendingAdminStaffCandidate.phone}` : '';
+            logAdminAuditAction(
+                pendingAdminStaffCandidate.fullName,
+                'Login Mode Admin',
+                (pendingAdminStaffCandidate.isNew ? 'Staf Baru Masuk' : 'Staf Masuk') + phoneInfo,
+                `Oleh ${pendingAdminStaffCandidate.fullName}${phoneInfo}`
+            );
+
+            saveData();
+            closeAdminAuthModal();
+            switchView('admin');
+            showToast(`Halo, ${pendingAdminStaffCandidate.fullName}.`, 'success');
+        }
+
+        function adminMarkNotExitedYet(actId) {
+            const act = activities.find(a => a.id === actId);
+            const staff = getActiveAdminStaff();
+            const staffName = staff ? staff.fullName : 'Admin';
+            if (!act) return;
+
+            act.heldByAdmin = true;
+            act.overdueHoldUntil = null;
+            act.adminConfirmed = true;
+            act.confirmedByStaff = staffName;
+
+            syncUsersOnlineStatus();
+            saveData();
+            renderAdminDashboard();
+            showToast(`Status ditahan sebagai Belum Keluar (${staffName}).`, 'info');
+        }
+
+        function adminUpdateActivity(actId, newStatus) {
+            const act = activities.find(a => a.id === actId);
+            const staff = getActiveAdminStaff();
+            const staffName = staff ? staff.fullName : 'Admin';
+            if (!act) return;
+
+            if (!act.previousState) {
+                act.previousState = {
+                    status: act.status,
+                    actualEnd: act.actualEnd,
+                    adminConfirmed: act.adminConfirmed,
+                    confirmedByStaff: act.confirmedByStaff,
+                    overdueHoldUntil: act.overdueHoldUntil,
+                    heldByAdmin: act.heldByAdmin
+                };
+            }
+
+            act.status = newStatus;
+            act.adminConfirmed = true;
+            act.confirmedByStaff = staffName;
+            act.actualEnd = Date.now();
+            act.heldByAdmin = false;
+            act.overdueHoldUntil = null;
+            act.pendingArchiveAt = Date.now() + ARCHIVE_DELAY_MS;
+
+            syncUsersOnlineStatus();
+            saveData();
+            renderAdminDashboard();
+            showToast(`Dicatat (${staffName}). Masuk riwayat dalam 1 menit.`, 'info');
+        }
+
+        function cancelAdminAction(actId) {
+            const act = activities.find(a => a.id === actId);
+            if (!act || !act.previousState) return;
+
+            act.status = act.previousState.status;
+            act.actualEnd = act.previousState.actualEnd;
+            act.adminConfirmed = act.previousState.adminConfirmed;
+            act.confirmedByStaff = act.previousState.confirmedByStaff || '';
+            act.overdueHoldUntil = act.previousState.overdueHoldUntil || null;
+            act.heldByAdmin = Boolean(act.previousState.heldByAdmin);
+            act.pendingArchiveAt = null;
+            act.previousState = null;
+
+            syncUsersOnlineStatus();
+            saveData();
+            renderAdminDashboard();
+            showToast('Tindakan dibatalkan.', 'warning');
+        }
+
+        function openDeleteMemberModal(userId) {
+            const user = users.find(u => u.id === userId);
+            if (!user) return;
+            pendingDeleteMemberId = userId;
+            document.getElementById('delete-member-step-badge').textContent = 'Konfirmasi 1 / 2';
+            document.getElementById('delete-member-step1-text').innerHTML =
+                `Apakah Anda yakin ingin menghapus anggota <strong>${user.fullName}</strong> (${getRoleLabel(user)})?`;
+            document.getElementById('delete-member-name-final').textContent = user.fullName;
+            document.getElementById('delete-member-step1').classList.remove('hidden');
+            document.getElementById('delete-member-step2').classList.add('hidden');
+            document.getElementById('modal-delete-member').classList.remove('hidden');
+            refreshIcons();
+        }
+
+        function proceedDeleteMemberStep2() {
+            document.getElementById('delete-member-step-badge').textContent = 'Konfirmasi 2 / 2';
+            document.getElementById('delete-member-step1').classList.add('hidden');
+            document.getElementById('delete-member-step2').classList.remove('hidden');
+        }
+
+        function closeDeleteMemberModal() {
+            pendingDeleteMemberId = null;
+            document.getElementById('modal-delete-member').classList.add('hidden');
+        }
+
+        function confirmDeleteMemberFinal() {
+            if (!pendingDeleteMemberId) return;
+            const userIdx = users.findIndex(u => u.id === pendingDeleteMemberId);
+            if (userIdx === -1) {
+                closeDeleteMemberModal();
+                return;
+            }
+
+            const targetUser = users[userIdx];
+            const staff = getActiveAdminStaff();
+            const staffName = staff ? staff.fullName : 'Admin';
+            const removedActIds = activities.filter(a => a.userId === targetUser.id).map(a => a.id);
+
+            activities = activities.filter(a => a.userId !== targetUser.id);
+            if (currentUserId === targetUser.id) {
+                currentUserId = null;
+                sessionStorage.removeItem('lib_current_user');
+            }
+
+            users.splice(userIdx, 1);
+
+            logAdminAuditAction(
+                staffName,
+                `Hapus Anggota: ${targetUser.fullName}`,
+                `${getRoleLabel(targetUser)} • Telp: ${targetUser.phone || '-'}`,
+                `Dihapus permanen oleh ${staffName}`
+            );
+
+            saveData({ deletedUserId: targetUser.id, removedActivityIds: removedActIds });
+            closeDeleteMemberModal();
+            renderAdminDashboard();
+            showToast(`Anggota ${targetUser.fullName} telah dihapus.`, 'warning');
+        }
+
+        function exitAdminMode() {
+            const staff = getActiveAdminStaff();
+            if (staff) {
+                logAdminAuditAction(staff.fullName, 'Keluar Mode Admin', 'Selesai bertugas', `Oleh ${staff.fullName}`);
+            }
+            isAdminMode = false;
+            currentAdminStaffId = null;
+            sessionStorage.removeItem('lib_current_admin_staff');
+
+            if (currentUserId && isLibraryCurrentlyOpen()) {
+                switchView('visitor');
+            } else {
+                switchView('login');
+            }
+        }
+
+        function handleRenameQuotaApproval(userId, approve) {
+            const user = users.find(u => u.id === userId);
+            const staff = getActiveAdminStaff();
+            const staffName = staff ? staff.fullName : 'Admin';
+            if (!user) return;
+
+            user.renameRequestPending = false;
+            if (approve) {
+                user.renameQuota = 3;
+                logAdminAuditAction(
+                    staffName,
+                    `Reset Kuota Nama (+3x): ${user.fullName}`,
+                    'Disetujui',
+                    `Oleh ${staffName}`
+                );
+                showToast(`Kuota nama ${user.fullName} +3x.`, 'success');
+            } else {
+                logAdminAuditAction(
+                    staffName,
+                    `Tolak Kuota Nama: ${user.fullName}`,
+                    'Ditolak',
+                    `Oleh ${staffName}`
+                );
+                showToast('Pengajuan ditolak.', 'warning');
+            }
+
+            saveData();
+            renderAdminDashboard();
+        }
+
+        function openLibraryToggleModal() {
+            const currentlyOpen = isLibraryCurrentlyOpen();
+            const desc = document.getElementById('toggle-lib-desc');
+            const btn = document.getElementById('btn-confirm-lib-toggle');
+            document.getElementById('toggle-lib-note').value = '';
+
+            if (currentlyOpen) {
+                desc.textContent = 'Tutup perpustakaan sekarang? Semua pengunjung aktif akan logout.';
+                btn.textContent = 'Tutup Perpustakaan';
+                btn.className = 'px-4 py-2 rounded-xl text-xs bg-red-700 text-white hover:bg-red-800 font-semibold';
+            } else {
+                desc.textContent = 'Buka perpustakaan sekarang?';
+                btn.textContent = 'Buka Perpustakaan';
+                btn.className = 'px-4 py-2 rounded-xl text-xs bg-forest-700 text-white hover:bg-forest-800 font-semibold';
+            }
+            document.getElementById('modal-library-toggle').classList.remove('hidden');
+        }
+
+        function closeLibraryToggleModal() {
+            document.getElementById('modal-library-toggle').classList.add('hidden');
+        }
+
+        function confirmLibraryManualToggle(e) {
+            e.preventDefault();
+            const now = Date.now();
+            const { dateStr } = getWIBParts(now);
+            const currentlyOpen = isLibraryCurrentlyOpen(now);
+            const targetOpen = !currentlyOpen;
+            const noteInput = document.getElementById('toggle-lib-note').value.trim();
+            const staff = getActiveAdminStaff();
+            const staffName = staff ? staff.fullName : 'Admin';
+
+            libraryScheduleState.manualOverride = {
+                isOpen: targetOpen,
+                dateStr: dateStr
+            };
+
+            logAdminAuditAction(
+                staffName,
+                targetOpen ? 'Buka Perpustakaan Manual' : 'Tutup Perpustakaan Manual',
+                targetOpen ? 'Status: BUKA' : 'Status: TUTUP',
+                noteInput || `Oleh ${staffName}`
+            );
+
+            if (!targetOpen) {
+                enforceLibraryClosure(noteInput || `Ditutup oleh ${staffName}`);
+            }
+
+            saveData();
+            closeLibraryToggleModal();
+            updateClockAndAutoStatus();
+            renderAdminDashboard();
+            showToast(targetOpen ? 'Perpustakaan dibuka.' : 'Perpustakaan ditutup.', 'success');
+        }
+
+        function handleAccountApproval(userId, decision) {
+            const user = users.find(u => u.id === userId);
+            const staff = getActiveAdminStaff();
+            const staffName = staff ? staff.fullName : 'Admin';
+            if (!user) return;
+
+            user.status = decision;
+            logAdminAuditAction(
+                staffName,
+                decision === 'approved' ? `Setujui Akun: ${user.fullName}` : `Tolak Akun: ${user.fullName}`,
+                decision === 'approved' ? 'Terverifikasi' : 'Ditolak',
+                `Oleh ${staffName}`
+            );
+
+            saveData();
+            renderAdminDashboard();
+            showToast(decision === 'approved' ? 'Akun disetujui.' : 'Akun ditolak.', decision === 'approved' ? 'success' : 'warning');
+        }
+
+        function getSortedUsersForAdmin() {
+            return [...users].filter(u => u.status !== 'rejected').sort((a, b) => {
+                if (a.isOnline !== b.isOnline) {
+                    return a.isOnline ? -1 : 1;
+                }
+                const roleRank = { 'Siswa': 1, 'Guru': 2, 'Staf': 3 };
+                if (roleRank[a.role] !== roleRank[b.role]) {
+                    return roleRank[a.role] - roleRank[b.role];
+                }
+                if (a.role === 'Siswa' && b.role === 'Siswa') {
+                    const gradeDiff = parseInt(a.grade) - parseInt(b.grade);
+                    if (gradeDiff !== 0) return gradeDiff;
+                    return a.classLetter.localeCompare(b.classLetter);
+                }
+                return a.fullName.localeCompare(b.fullName);
+            });
+        }
+
+        function renderAdminActivitiesTable() {
+            const sortedActivities = [...activities].sort((a, b) => {
+                if (a.status === 'active' && b.status !== 'active') return -1;
+                if (a.status !== 'active' && b.status === 'active') return 1;
+                return b.startTime - a.startTime;
+            });
+
+            const tbody = document.getElementById('admin-activities-tbody');
+            if (!tbody) return;
+
+            if (sortedActivities.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">Tidak ada pengunjung aktif.</td></tr>`;
+                return;
+            }
+
+            const now = Date.now();
+            tbody.innerHTML = sortedActivities.map(act => {
+                const user = users.find(u => u.id === act.userId) || { fullName: 'Pengguna', role: '-' };
+                const isBook = act.type === 'Meminjam buku';
+                const planText = isBook ? formatWIBDateOnly(act.plannedEnd) : formatWIBTime(act.plannedEnd);
+                const isOverdue = act.status === 'active' && act.plannedEnd && now >= act.plannedEnd;
+
+                let actionButtons = '';
+                if (act.pendingArchiveAt && act.pendingArchiveAt > now) {
+                    const remainingSec = Math.max(0, Math.ceil((act.pendingArchiveAt - now) / 1000));
+                    const mins = Math.floor(remainingSec / 60);
+                    const secs = String(remainingSec % 60).padStart(2, '0');
+
+                    actionButtons = `
+                        <button onclick="cancelAdminAction('${act.id}')" class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition">
+                            <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                            <span>Batal (${mins}:${secs})</span>
+                        </button>
+                    `;
+                } else if (act.heldByAdmin) {
+                    const exitStatus = isBook ? 'returned_confirmed' : 'completed_manual';
+                    actionButtons = `
+                        <button onclick="adminUpdateActivity('${act.id}', '${exitStatus}')" class="px-2.5 py-1 bg-forest-700 hover:bg-forest-800 text-white rounded-lg text-[11px] font-semibold transition">
+                            Sudah Keluar
+                        </button>
+                    `;
+                } else if (isOverdue) {
+                    const earlyStatus = isBook ? 'returned_early' : 'early_exit';
+                    const waitRemainSec = act.overdueHoldUntil ? Math.max(0, Math.ceil((act.overdueHoldUntil - now) / 1000)) : 0;
+                    const wMins = Math.floor(waitRemainSec / 60);
+                    const wSecs = String(waitRemainSec % 60).padStart(2, '0');
+
+                    actionButtons = `
+                        <div class="flex flex-col items-end gap-1">
+                            <div class="flex flex-wrap justify-end gap-1">
+                                <button onclick="adminUpdateActivity('${act.id}', '${earlyStatus}')" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-medium">Keluar Awal</button>
+                                <button onclick="adminMarkNotExitedYet('${act.id}')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-[11px] font-medium">Belum Keluar</button>
+                            </div>
+                            <span class="text-[10px] text-amber-700 font-mono">Auto riwayat: ${wMins}:${wSecs}</span>
+                        </div>
+                    `;
+                } else {
+                    const earlyStatus = isBook ? 'returned_early' : 'early_exit';
+                    actionButtons = `
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <button onclick="adminUpdateActivity('${act.id}', '${earlyStatus}')" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-medium">Keluar Awal</button>
+                            <button onclick="adminMarkNotExitedYet('${act.id}')" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-[11px] font-medium">Belum Keluar</button>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <tr class="${act.pendingArchiveAt ? 'bg-amber-50/60 dark:bg-amber-950/30' : (act.status === 'active' ? 'bg-forest-50/40 dark:bg-emerald-950/20' : '')}">
+                        <td class="py-2.5 px-3">
+                            <div class="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm">${user.fullName}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">${getRoleLabel(user)}</div>
+                        </td>
+                        <td class="py-2.5 px-3 text-xs text-slate-700 dark:text-slate-300">${act.detail}</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-500 dark:text-slate-400 font-mono">${formatWIBTime(act.startTime)}</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-600 dark:text-slate-300">${planText}</td>
+                        <td class="py-2.5 px-3">
+                            ${getStatusBadgeHTML(act)}
+                            ${act.adminConfirmed ? `<div class="text-[10px] text-forest-700 dark:text-emerald-400 mt-0.5">✓ ${act.confirmedByStaff || 'Admin'}</div>` : ''}
+                        </td>
+                        <td class="py-2.5 px-3 text-right">${actionButtons}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            refreshIcons();
+        }
+
+        // ==========================================
+        // 8. TABEL RIWAYAT & AUDIT STAF PERMANEN
+        // ==========================================
+        function handleHistorySearch(val) {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => {
+                historySearchQuery = val.trim().toLowerCase();
+                historyCurrentPage = 1;
+                renderHistoryTable();
+            }, 200);
+        }
+
+        function changeHistoryPage(delta) {
+            historyCurrentPage += delta;
+            renderHistoryTable();
+        }
+
+        function updateHistoryNote(histId, noteText) {
+            const item = historyLogs.find(h => h.id === histId);
+            const staff = getActiveAdminStaff();
+            const staffName = staff ? staff.fullName : 'Admin';
+            if (!item) return;
+
+            const cleanNote = noteText.trim();
+            item.adminNote = cleanNote ? `${cleanNote} (${staffName})` : '';
+            saveData();
+            renderHistoryTable();
+            showToast('Catatan disimpan.', 'success');
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('admin-history-tbody');
+            const pageInfo = document.getElementById('history-page-info');
+            const btnPrev = document.getElementById('btn-hist-prev');
+            const btnNext = document.getElementById('btn-hist-next');
+            if (!tbody) return;
+
+            const filtered = historySearchQuery
+                ? historyLogs.filter(h =>
+                    (h.visitorName && h.visitorName.toLowerCase().includes(historySearchQuery)) ||
+                    (h.activityDetail && h.activityDetail.toLowerCase().includes(historySearchQuery)) ||
+                    (h.statusText && h.statusText.toLowerCase().includes(historySearchQuery)) ||
+                    (h.adminNote && h.adminNote.toLowerCase().includes(historySearchQuery))
+                )
+                : historyLogs;
+
+            const totalItems = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / HISTORY_PAGE_SIZE));
+            if (historyCurrentPage > totalPages) historyCurrentPage = totalPages;
+            if (historyCurrentPage < 1) historyCurrentPage = 1;
+
+            const startIdx = (historyCurrentPage - 1) * HISTORY_PAGE_SIZE;
+            const pageSlice = filtered.slice(startIdx, startIdx + HISTORY_PAGE_SIZE);
+
+            if (totalItems === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Belum ada riwayat.</td></tr>`;
+                pageInfo.textContent = '0 riwayat';
+                btnPrev.disabled = true;
+                btnNext.disabled = true;
+                return;
+            }
+
+            tbody.innerHTML = pageSlice.map(h => {
+                const isAuditLog = h.visitorName.includes('STAF:');
+                return `
+                    <tr class="${isAuditLog ? 'bg-amber-50/50 dark:bg-amber-950/25' : 'hover:bg-paper-50 dark:hover:bg-slate-800/50'}">
+                        <td class="py-2.5 px-3 font-semibold ${isAuditLog ? 'text-amber-900 dark:text-amber-300' : 'text-slate-900 dark:text-white'}">
+                            ${h.visitorName}
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <div class="text-slate-800 dark:text-slate-200">${h.activityDetail}</div>
+                            <div class="text-[11px] text-slate-400">${h.statusText}</div>
+                        </td>
+                        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                            ${h.onlineTime ? formatWIBDateTime(h.onlineTime) : '-'}
+                        </td>
+                        <td class="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                            ${h.offlineTime ? formatWIBDateTime(h.offlineTime) : '-'}
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <input type="text" value="${(h.adminNote || '').replace(/"/g, '&quot;')}"
+                                onchange="updateHistoryNote('${h.id}', this.value)"
+                                placeholder="Catatan..."
+                                class="w-full min-w-[140px] px-2.5 py-1 rounded-lg border border-paper-200 dark:border-slate-700 bg-paper-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-forest-600 text-xs">
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            pageInfo.textContent = `${startIdx + 1}-${Math.min(startIdx + HISTORY_PAGE_SIZE, totalItems)} dari ${totalItems}`;
+            btnPrev.disabled = historyCurrentPage <= 1;
+            btnNext.disabled = historyCurrentPage >= totalPages;
+        }
+
+        function renderAdminDashboard() {
+            const staff = getActiveAdminStaff();
+            const staffInfoEl = document.getElementById('active-admin-staff-info');
+            if (staffInfoEl) {
+                const phoneText = staff && staff.phone ? ` • ${staff.phone}` : '';
+                staffInfoEl.textContent = `Staf: ${staff ? staff.fullName : 'Admin'}${phoneText}`;
+            }
+
+            // A1. Permintaan Kuota Ganti Nama (+3x)
+            const quotaRequests = users.filter(u => u.renameRequestPending);
+            const quotaSection = document.getElementById('admin-name-quota-section');
+            const quotaList = document.getElementById('admin-name-quota-list');
+
+            if (quotaRequests.length > 0) {
+                quotaSection.classList.remove('hidden');
+                quotaList.innerHTML = quotaRequests.map(u => `
+                    <div class="p-3 rounded-xl border border-blue-200 bg-blue-50/40 flex flex-col justify-between gap-2.5">
+                        <div>
+                            <div class="font-bold text-slate-900 text-sm">${u.fullName}</div>
+                            <div class="text-xs text-slate-500">${getRoleLabel(u)}</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="handleRenameQuotaApproval('${u.id}', true)" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs py-1.5 rounded-lg font-medium transition">Setujui (+3x)</button>
+                            <button onclick="handleRenameQuotaApproval('${u.id}', false)" class="flex-1 bg-paper-200 hover:bg-paper-300 text-slate-700 text-xs py-1.5 rounded-lg font-medium transition">Tolak</button>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                quotaSection.classList.add('hidden');
+            }
+
+            // A2. Verifikasi Akun Baru
+            const pendingUsers = users.filter(u => u.status === 'pending');
+            const pendingSection = document.getElementById('admin-pending-accounts-section');
+            const pendingList = document.getElementById('admin-pending-list');
+
+            if (pendingUsers.length > 0) {
+                pendingSection.classList.remove('hidden');
+                pendingList.innerHTML = pendingUsers.map(u => `
+                    <div class="p-3 rounded-xl border border-amber-200 bg-amber-50/40 flex flex-col justify-between gap-2.5">
+                        <div>
+                            <div class="font-bold text-slate-900 text-sm">${u.fullName}</div>
+                            <div class="text-xs text-slate-500">${getRoleLabel(u)} • ${u.phone || '-'}</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="handleAccountApproval('${u.id}', 'approved')" class="flex-1 bg-forest-700 hover:bg-forest-800 text-white text-xs py-1.5 rounded-lg font-medium transition">Terima</button>
+                            <button onclick="handleAccountApproval('${u.id}', 'rejected')" class="flex-1 bg-red-600 hover:bg-red-700 text-white text-xs py-1.5 rounded-lg font-medium transition">Tolak</button>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                pendingSection.classList.add('hidden');
+            }
+
+            // B. Kehadiran Aktif
+            renderAdminActivitiesTable();
+
+            // C. Direktori Anggota
+            const sortedUsers = getSortedUsersForAdmin();
+            const directoryEl = document.getElementById('admin-users-directory');
+            directoryEl.innerHTML = sortedUsers.map(u => {
+                const onlineStyle = u.isOnline
+                    ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/30 dark:bg-emerald-950/20'
+                    : 'border-paper-200 dark:border-slate-800 bg-paper-50/40 dark:bg-slate-800/50 opacity-85';
+                const dot = u.isOnline
+                    ? '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>'
+                    : '<span class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600"></span>';
+
+                const avatarHTML = u.profilePhoto
+                    ? `<img src="${u.profilePhoto}" alt="${u.fullName}" class="w-9 h-9 rounded-full object-cover border border-paper-300 dark:border-slate-700 shrink-0">`
+                    : `<div class="w-9 h-9 rounded-full bg-forest-100 dark:bg-forest-900/60 text-forest-800 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">${u.fullName.charAt(0).toUpperCase()}</div>`;
+
+                return `
+                    <div class="p-3 rounded-xl border ${onlineStyle} flex items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            ${avatarHTML}
+                            <div class="truncate">
+                                <div class="font-semibold text-slate-900 dark:text-white text-sm truncate">${u.fullName}</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 truncate">${getRoleLabel(u)} • ${u.phone || '-'}</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end gap-1 shrink-0">
+                            <div class="flex items-center gap-1.5">
+                                <div class="flex items-center gap-1">
+                                    ${dot}
+                                    <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300">${u.isOnline ? 'Aktif' : 'Offline'}</span>
+                                </div>
+                                <button type="button" onclick="openDeleteMemberModal('${u.id}')" title="Hapus anggota"
+                                    class="p-1 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 transition">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <span class="text-[10px] text-slate-400 font-mono">PIN: ${u.pin}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // D. Riwayat Permanen
+            renderHistoryTable();
+            refreshIcons();
+        }
+
+        // ==========================================
+        // 9. NAVIGASI TAMPILAN & INISIALISASI
+        // ==========================================
+        function switchView(viewName) {
+            document.getElementById('view-login').classList.add('hidden');
+            document.getElementById('view-visitor').classList.add('hidden');
+            document.getElementById('view-admin').classList.add('hidden');
+
+            const headerExitAdminBtn = document.getElementById('header-exit-admin-btn');
+
+            if (viewName === 'admin' && getActiveAdminStaff()) {
+                document.getElementById('view-admin').classList.remove('hidden');
+                if (headerExitAdminBtn) headerExitAdminBtn.classList.remove('hidden');
+                renderAdminDashboard();
+            } else if (viewName === 'visitor' && isLibraryCurrentlyOpen()) {
+                document.getElementById('view-visitor').classList.remove('hidden');
+                if (headerExitAdminBtn) headerExitAdminBtn.classList.add('hidden');
+                renderVisitorDashboard();
+            } else {
+                document.getElementById('view-login').classList.remove('hidden');
+                if (headerExitAdminBtn) headerExitAdminBtn.classList.add('hidden');
+                updateLibraryStatusUI(isLibraryCurrentlyOpen());
+            }
+
+            refreshIcons();
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            syncUsersOnlineStatus();
+            updateClockAndAutoStatus();
+            setInterval(updateClockAndAutoStatus, 1000);
+
+            if (isAdminMode && getActiveAdminStaff()) {
+                switchView('admin');
+            } else if (currentUserId && users.some(u => u.id === currentUserId) && isLibraryCurrentlyOpen()) {
+                switchView('visitor');
+            } else {
+                switchView('login');
+            }
+
+            // Muat data dari Supabase & aktifkan sinkronisasi real-time antar-device
+            await loadFromSupabase();
+            setupSupabaseRealtime();
+        });
+    </script>
+</body>
+</html>
