@@ -59,10 +59,10 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">Perpustakaan Sekolah</h1>
-                        <span id="cloud-sync-badge" title="Status Koneksi Cloud" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800">
+                        <button type="button" onclick="loadFromSupabase(false)" id="cloud-sync-badge" title="Klik untuk sinkronisasi manual sekarang" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800 cursor-pointer">
                             <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                             <span id="cloud-sync-text">Sync...</span>
-                        </span>
+                        </button>
                     </div>
                     <p id="wib-date" class="text-[11px] text-slate-500 dark:text-slate-400">Memuat tanggal...</p>
                 </div>
@@ -674,6 +674,8 @@
             : null;
 
         let isSupabaseConnected = false;
+        let isInitialCloudLoaded = false;
+        let isSyncInProgress = false;
         let syncDebounceTimer = null;
 
         function refreshIcons() {
@@ -689,13 +691,13 @@
             if (!badge || !dot || !text) return;
 
             if (status === 'connected') {
-                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300';
+                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 cursor-pointer';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
             } else if (status === 'error') {
-                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300';
+                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300 cursor-pointer';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
             } else {
-                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300';
+                badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 cursor-pointer';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
             }
             text.textContent = label;
@@ -817,6 +819,7 @@
         // Sinkronisasi penuh ke Supabase
         async function syncAllToSupabase(deletedUserId = null, removedActivityIds = []) {
             if (!supabaseClient) return;
+            isSyncInProgress = true;
             try {
                 updateCloudBadge('syncing', 'Menyimpan...');
 
@@ -882,7 +885,7 @@
                 }
 
                 if (historyLogs.length > 0) {
-                    const histRows = historyLogs.slice(0, 50).map(h => ({
+                    const histRows = historyLogs.slice(0, 60).map(h => ({
                         id: h.id,
                         source_act_id: h.sourceActId || '',
                         visitor_name: h.visitorName || '',
@@ -909,6 +912,8 @@
                 console.warn('Supabase sync info:', err);
                 isSupabaseConnected = false;
                 updateCloudBadge('error', 'Setup SQL');
+            } finally {
+                isSyncInProgress = false;
             }
         }
 
@@ -926,8 +931,11 @@
         async function loadFromSupabase(silent = false) {
             if (!supabaseClient) {
                 updateCloudBadge('error', 'Offline');
+                isInitialCloudLoaded = true;
                 return;
             }
+            if (isSyncInProgress && silent) return;
+
             try {
                 if (!silent) updateCloudBadge('syncing', 'Memuat...');
 
@@ -943,6 +951,7 @@
                 if (sRes.error) throw sRes.error;
                 if (aRes.error) throw aRes.error;
                 if (hRes.error) throw hRes.error;
+                if (schRes.error) throw schRes.error;
 
                 if (uRes.data) {
                     users = uRes.data.map(r => ({
@@ -1018,11 +1027,13 @@
                 localStorage.setItem('lib_schedule_state', JSON.stringify(libraryScheduleState));
 
                 isSupabaseConnected = true;
+                isInitialCloudLoaded = true;
                 updateCloudBadge('connected', 'Cloud Aktif');
                 refreshActiveScreen();
             } catch (err) {
                 console.warn('Gagal memuat dari Supabase:', err);
                 isSupabaseConnected = false;
+                isInitialCloudLoaded = true;
                 updateCloudBadge('error', 'Setup SQL');
             }
         }
@@ -1036,7 +1047,7 @@
                         clearTimeout(syncDebounceTimer);
                         syncDebounceTimer = setTimeout(() => {
                             loadFromSupabase(true);
-                        }, 300);
+                        }, 250);
                     })
                     .subscribe();
             } catch (err) {
@@ -1055,10 +1066,11 @@
             }
 
             if (isAdminMode && getActiveAdminStaff()) {
-                renderAdminDashboard();
+                switchView('admin');
             } else if (currentUserId && users.some(u => u.id === currentUserId) && libOpen) {
-                renderVisitorDashboard();
+                switchView('visitor');
             } else {
+                switchView('login');
                 checkExistingNameHint();
             }
         }
@@ -1122,16 +1134,19 @@
         function isLibraryCurrentlyOpen(timestamp = Date.now()) {
             const { hours, dateStr } = getWIBParts(timestamp);
             const autoOpen = (hours >= 9 && hours < 15);
-
             const currentAutoStr = autoOpen ? 'open' : 'closed';
+
+            // Prioritaskan override manual dari Supabase jika tanggalnya sama dengan hari ini (WIB)
+            if (libraryScheduleState.manualOverride && libraryScheduleState.manualOverride.dateStr === dateStr) {
+                libraryScheduleState.lastAutoState = currentAutoStr;
+                return Boolean(libraryScheduleState.manualOverride.isOpen);
+            }
+
             if (libraryScheduleState.lastAutoState && libraryScheduleState.lastAutoState !== currentAutoStr) {
                 libraryScheduleState.manualOverride = null;
             }
             libraryScheduleState.lastAutoState = currentAutoStr;
 
-            if (libraryScheduleState.manualOverride && libraryScheduleState.manualOverride.dateStr === dateStr) {
-                return libraryScheduleState.manualOverride.isOpen;
-            }
             return autoOpen;
         }
 
@@ -1165,7 +1180,7 @@
                 kickedAny = true;
             }
 
-            if (kickedAny) {
+            if (kickedAny && isInitialCloudLoaded) {
                 saveData({ removedActivityIds: removedIds });
             }
 
@@ -1232,9 +1247,11 @@
             const libOpen = isLibraryCurrentlyOpen(now);
             updateLibraryStatusUI(libOpen);
 
-            if (!libOpen) {
+            if (!libOpen && isInitialCloudLoaded) {
                 enforceLibraryClosure('Otomatis Tutup');
             }
+
+            if (!isInitialCloudLoaded) return;
 
             let hasChanges = false;
             const removedIds = [];
@@ -1408,7 +1425,7 @@
             }
         }
 
-        function handleUserLogin(e) {
+        async function handleUserLogin(e) {
             e.preventDefault();
 
             if (!isLibraryCurrentlyOpen()) {
@@ -1429,6 +1446,11 @@
             if (!/^\d{6}$/.test(pin)) {
                 showToast('PIN harus 6 digit angka.', 'error');
                 return;
+            }
+
+            // Sinkronkan data terbaru dari Supabase sebelum mengecek nama agar akurat antar-device
+            if (supabaseClient) {
+                await loadFromSupabase(true);
             }
 
             const existingUser = users.find(u => normalizeNameKey(u.fullName) === nameKey);
@@ -2057,7 +2079,7 @@
             }
         }
 
-        function handleAdminStep1(e) {
+        async function handleAdminStep1(e) {
             e.preventDefault();
             const formattedName = toTitleCaseName(document.getElementById('admin-staff-name').value.trim());
             const nameKey = normalizeNameKey(formattedName);
@@ -2071,6 +2093,10 @@
             if (!/^\d{6}$/.test(staffPin)) {
                 showToast('PIN staf harus 6 digit angka.', 'error');
                 return;
+            }
+
+            if (supabaseClient) {
+                await loadFromSupabase(true);
             }
 
             const existingStaff = adminStaffAccounts.find(s => normalizeNameKey(s.fullName) === nameKey);
@@ -2735,9 +2761,21 @@
         }
 
         window.addEventListener('DOMContentLoaded', async () => {
+            // Muat data terbaru dari Supabase terlebih dahulu sebelum mengevaluasi status tutup otomatis
+            await loadFromSupabase();
+
             syncUsersOnlineStatus();
             updateClockAndAutoStatus();
             setInterval(updateClockAndAutoStatus, 1000);
+
+            // Polling otomatis setiap 4 detik agar tetap sinkron antar-device walau Realtime belum diaktifkan
+            setInterval(() => {
+                if (!document.hidden) {
+                    loadFromSupabase(true);
+                }
+            }, 4000);
+
+            setupSupabaseRealtime();
 
             if (isAdminMode && getActiveAdminStaff()) {
                 switchView('admin');
@@ -2746,10 +2784,6 @@
             } else {
                 switchView('login');
             }
-
-            // Muat data dari Supabase & aktifkan sinkronisasi real-time antar-device
-            await loadFromSupabase();
-            setupSupabaseRealtime();
         });
     </script>
 </body>
