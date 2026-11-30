@@ -60,7 +60,7 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">Perpustakaan Sekolah</h1>
-                        <button type="button" onclick="loadFromSupabase(false)" id="cloud-sync-badge" title="Klik untuk sinkronisasi manual sekarang" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800 cursor-pointer">
+                        <button type="button" onclick="handleCloudBadgeClick()" id="cloud-sync-badge" title="Klik untuk cek koneksi atau lihat detail error Supabase" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800 cursor-pointer">
                             <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                             <span id="cloud-sync-text">Sync...</span>
                         </button>
@@ -93,6 +93,22 @@
             </div>
         </div>
     </header>
+
+    <!-- Banner Peringatan Jika Tabel Supabase Belum Siap -->
+    <div id="supabase-setup-banner" class="hidden bg-red-50 dark:bg-red-950/80 border-b border-red-200 dark:border-red-800 px-4 py-2.5 text-xs text-red-800 dark:text-red-200">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+            <div class="flex items-start gap-2">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5"></i>
+                <div>
+                    <span class="font-bold">Sinkronisasi Antar Perangkat Belum Aktif:</span>
+                    <span id="supabase-error-detail">Tabel database di Supabase belum dibuat. Jalankan skrip SQL di menu SQL Editor Supabase Anda.</span>
+                </div>
+            </div>
+            <button type="button" onclick="loadFromSupabase(false)" class="px-2.5 py-1 rounded-lg bg-red-700 hover:bg-red-800 text-white font-semibold shrink-0 transition">
+                Coba Koneksi Ulang
+            </button>
+        </div>
+    </div>
 
     <!-- Konten Utama -->
     <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6">
@@ -678,6 +694,7 @@
         let isInitialCloudLoaded = false;
         let isSyncInProgress = false;
         let syncDebounceTimer = null;
+        let lastSupabaseErrorMsg = "";
 
         function refreshIcons() {
             if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
@@ -685,18 +702,37 @@
             }
         }
 
-        function updateCloudBadge(status, label) {
+        function handleCloudBadgeClick() {
+            if (!isSupabaseConnected && lastSupabaseErrorMsg) {
+                showToast(`Error Supabase: ${lastSupabaseErrorMsg}`, 'error');
+            }
+            loadFromSupabase(false);
+        }
+
+        function updateCloudBadge(status, label, errorReason = "") {
             const badge = document.getElementById('cloud-sync-badge');
             const dot = document.getElementById('cloud-sync-dot');
             const text = document.getElementById('cloud-sync-text');
+            const setupBanner = document.getElementById('supabase-setup-banner');
+            const errorDetailEl = document.getElementById('supabase-error-detail');
             if (!badge || !dot || !text) return;
 
             if (status === 'connected') {
+                lastSupabaseErrorMsg = "";
                 badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 cursor-pointer';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                if (setupBanner) setupBanner.classList.add('hidden');
             } else if (status === 'error') {
+                lastSupabaseErrorMsg = errorReason || "Tabel SQL belum dibuat di Supabase.";
                 badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300 cursor-pointer';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+                if (setupBanner) {
+                    setupBanner.classList.remove('hidden');
+                    if (errorDetailEl) {
+                        errorDetailEl.textContent = `(${lastSupabaseErrorMsg}) — Jalankan skrip SQL di menu SQL Editor Supabase Anda.`;
+                    }
+                    refreshIcons();
+                }
             } else {
                 badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 cursor-pointer';
                 dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
@@ -771,8 +807,8 @@
         // 2. STATE & PENYIMPANAN DATA (SUPABASE + CACHE LOKAL)
         // ==========================================
         const ADMIN_CODE = "220908";
-        const OVERDUE_WAIT_MS = 3 * 60 * 1000; // 3 menit bertahan di kehadiran aktif setelah melewati waktu rencana
-        const ARCHIVE_DELAY_MS = 1 * 60 * 1000; // 1 menit menuju riwayat setelah klik Sudah Keluar / Keluar Awal
+        const OVERDUE_WAIT_MS = 3 * 60 * 1000;
+        const ARCHIVE_DELAY_MS = 1 * 60 * 1000;
         const HISTORY_PAGE_SIZE = 10;
 
         let users = (JSON.parse(localStorage.getItem('lib_users')) || []).map(u => ({
@@ -824,11 +860,13 @@
                 updateCloudBadge('syncing', 'Menyimpan...');
 
                 if (deletedUserId) {
-                    await supabaseClient.from('lib_users').delete().eq('id', deletedUserId);
+                    const { error } = await supabaseClient.from('lib_users').delete().eq('id', deletedUserId);
+                    if (error) throw error;
                 }
 
                 if (removedActivityIds.length > 0) {
-                    await supabaseClient.from('lib_activities').delete().in('id', removedActivityIds);
+                    const { error } = await supabaseClient.from('lib_activities').delete().in('id', removedActivityIds);
+                    if (error) throw error;
                 }
 
                 if (users.length > 0) {
@@ -911,7 +949,8 @@
             } catch (err) {
                 console.warn('Supabase sync info:', err);
                 isSupabaseConnected = false;
-                updateCloudBadge('error', 'Setup SQL');
+                const reason = err?.message || err?.details || 'Tabel SQL belum dibuat';
+                updateCloudBadge('error', 'Setup SQL', reason);
             } finally {
                 isSyncInProgress = false;
             }
@@ -929,7 +968,7 @@
 
         async function loadFromSupabase(silent = false) {
             if (!supabaseClient) {
-                updateCloudBadge('error', 'Offline');
+                updateCloudBadge('error', 'Offline', 'SDK Supabase gagal dimuat dari CDN');
                 isInitialCloudLoaded = true;
                 return;
             }
@@ -1028,12 +1067,15 @@
                 isSupabaseConnected = true;
                 isInitialCloudLoaded = true;
                 updateCloudBadge('connected', 'Cloud Aktif');
+                if (!silent) showToast('Terhubung ke Supabase Cloud!', 'success');
                 refreshActiveScreen();
             } catch (err) {
                 console.warn('Gagal memuat dari Supabase:', err);
                 isSupabaseConnected = false;
                 isInitialCloudLoaded = true;
-                updateCloudBadge('error', 'Setup SQL');
+                const reason = err?.message || err?.details || 'Tabel SQL belum dibuat';
+                updateCloudBadge('error', 'Setup SQL', reason);
+                if (!silent) showToast(`Gagal koneksi Supabase: ${reason}`, 'error');
             }
         }
 
@@ -1256,10 +1298,8 @@
             const remainingActivities = [];
 
             activities.forEach(act => {
-                // 1. Jika melewati waktu rencana: tidak langsung ke riwayat, tapi bertahan 3 menit di kehadiran aktif
                 if (act.status === 'active' && act.plannedEnd && now >= act.plannedEnd) {
                     if (act.heldByAdmin) {
-                        // Ditahan oleh admin ("Belum Keluar") -> tetap di kehadiran aktif sampai admin klik "Sudah Keluar"
                         remainingActivities.push(act);
                         return;
                     }
@@ -1271,7 +1311,6 @@
                         return;
                     }
 
-                    // Setelah 3 menit berlalu tanpa ditahan "Belum Keluar", otomatis pindah ke riwayat
                     if (now >= act.overdueHoldUntil) {
                         act.actualEnd = now;
                         act.status = (act.type === 'Meminjam buku') ? 'returned_auto' : 'completed_auto';
@@ -1282,7 +1321,6 @@
                     }
                 }
 
-                // 2. Setelah admin klik "Sudah Keluar" atau "Keluar Awal", pindah ke riwayat dalam 1 menit
                 if (act.pendingArchiveAt && now >= act.pendingArchiveAt) {
                     pushToPermanentHistory(act, act.adminNote || '');
                     removedIds.push(act.id);
@@ -1380,7 +1418,7 @@
             setTimeout(() => {
                 toast.classList.add('opacity-0');
                 setTimeout(() => toast.remove(), 300);
-            }, 3500);
+            }, 4000);
         }
 
         // ==========================================
@@ -1829,7 +1867,6 @@
             act.actualEnd = Date.now();
             act.status = 'stopped_by_user';
 
-            // Langsung masuk ke riwayat permanen otomatis & keluar dari kehadiran aktif
             pushToPermanentHistory(act, 'Dihentikan mandiri oleh pengunjung');
             activities.splice(actIdx, 1);
 
@@ -2292,7 +2329,6 @@
             const staffName = staff ? staff.fullName : 'Admin';
             const removedActIds = activities.filter(a => a.userId === targetUser.id).map(a => a.id);
 
-            // Hapus aktivitas aktif milik anggota yang dihapus jika ada
             activities = activities.filter(a => a.userId !== targetUser.id);
             if (currentUserId === targetUser.id) {
                 currentUserId = null;
@@ -2641,7 +2677,6 @@
                 staffInfoEl.textContent = `Staf: ${staff ? staff.fullName : 'Admin'}${phoneText}`;
             }
 
-            // A1. Permintaan Kuota Ganti Nama (+3x)
             const quotaRequests = users.filter(u => u.renameRequestPending);
             const quotaSection = document.getElementById('admin-name-quota-section');
             const quotaList = document.getElementById('admin-name-quota-list');
@@ -2664,7 +2699,6 @@
                 quotaSection.classList.add('hidden');
             }
 
-            // A2. Verifikasi Akun Baru
             const pendingUsers = users.filter(u => u.status === 'pending');
             const pendingSection = document.getElementById('admin-pending-accounts-section');
             const pendingList = document.getElementById('admin-pending-list');
@@ -2687,10 +2721,8 @@
                 pendingSection.classList.add('hidden');
             }
 
-            // B. Kehadiran Aktif
             renderAdminActivitiesTable();
 
-            // C. Direktori Anggota
             const sortedUsers = getSortedUsersForAdmin();
             const directoryEl = document.getElementById('admin-users-directory');
             directoryEl.innerHTML = sortedUsers.map(u => {
@@ -2731,7 +2763,6 @@
                 `;
             }).join('');
 
-            // D. Riwayat Permanen
             renderHistoryTable();
             refreshIcons();
         }
