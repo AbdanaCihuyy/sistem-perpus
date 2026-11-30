@@ -49,6 +49,7 @@
 
     <!-- Header Ringan & Bersih -->
     <header class="bg-white dark:bg-slate-900 border-b border-paper-200 dark:border-slate-800 sticky top-0 z-30 transition-colors">
+        <!-- Aksen Tipis Deretan Buku -->
         <div class="h-1.5 w-full bg-gradient-to-r from-forest-700 via-amber-700 to-forest-600"></div>
 
         <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
@@ -667,8 +668,8 @@
         // ==========================================
         // 0. KONEKSI SUPABASE CLOUD (MULTI-DEVICE SYNC)
         // ==========================================
-        const SUPABASE_URL = "https://eimpkfpujxrjnziluocu.supabase.co";
-        const SUPABASE_KEY = "sb_publishable_ueNq9OWuXzclTO5CY29ulg_LMnFRQ4p";
+        const SUPABASE_URL = "https://usqbqdcikkkeensyxoqy.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_k12HrhRUSgQCqBM1IoVb2A_HJA2PryT";
         const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
             : null;
@@ -770,8 +771,8 @@
         // 2. STATE & PENYIMPANAN DATA (SUPABASE + CACHE LOKAL)
         // ==========================================
         const ADMIN_CODE = "220908";
-        const OVERDUE_WAIT_MS = 3 * 60 * 1000;
-        const ARCHIVE_DELAY_MS = 1 * 60 * 1000;
+        const OVERDUE_WAIT_MS = 3 * 60 * 1000; // 3 menit bertahan di kehadiran aktif setelah melewati waktu rencana
+        const ARCHIVE_DELAY_MS = 1 * 60 * 1000; // 1 menit menuju riwayat setelah klik Sudah Keluar / Keluar Awal
         const HISTORY_PAGE_SIZE = 10;
 
         let users = (JSON.parse(localStorage.getItem('lib_users')) || []).map(u => ({
@@ -816,7 +817,6 @@
         let historyCurrentPage = 1;
         let searchDebounceTimer = null;
 
-        // Sinkronisasi penuh ke Supabase
         async function syncAllToSupabase(deletedUserId = null, removedActivityIds = []) {
             if (!supabaseClient) return;
             isSyncInProgress = true;
@@ -927,7 +927,6 @@
             syncAllToSupabase(options.deletedUserId || null, options.removedActivityIds || []);
         }
 
-        // Ambil seluruh data terbaru dari Supabase agar terbaca di semua device
         async function loadFromSupabase(silent = false) {
             if (!supabaseClient) {
                 updateCloudBadge('error', 'Offline');
@@ -1136,7 +1135,6 @@
             const autoOpen = (hours >= 9 && hours < 15);
             const currentAutoStr = autoOpen ? 'open' : 'closed';
 
-            // Prioritaskan override manual dari Supabase jika tanggalnya sama dengan hari ini (WIB)
             if (libraryScheduleState.manualOverride && libraryScheduleState.manualOverride.dateStr === dateStr) {
                 libraryScheduleState.lastAutoState = currentAutoStr;
                 return Boolean(libraryScheduleState.manualOverride.isOpen);
@@ -1258,8 +1256,10 @@
             const remainingActivities = [];
 
             activities.forEach(act => {
+                // 1. Jika melewati waktu rencana: tidak langsung ke riwayat, tapi bertahan 3 menit di kehadiran aktif
                 if (act.status === 'active' && act.plannedEnd && now >= act.plannedEnd) {
                     if (act.heldByAdmin) {
+                        // Ditahan oleh admin ("Belum Keluar") -> tetap di kehadiran aktif sampai admin klik "Sudah Keluar"
                         remainingActivities.push(act);
                         return;
                     }
@@ -1271,6 +1271,7 @@
                         return;
                     }
 
+                    // Setelah 3 menit berlalu tanpa ditahan "Belum Keluar", otomatis pindah ke riwayat
                     if (now >= act.overdueHoldUntil) {
                         act.actualEnd = now;
                         act.status = (act.type === 'Meminjam buku') ? 'returned_auto' : 'completed_auto';
@@ -1281,6 +1282,7 @@
                     }
                 }
 
+                // 2. Setelah admin klik "Sudah Keluar" atau "Keluar Awal", pindah ke riwayat dalam 1 menit
                 if (act.pendingArchiveAt && now >= act.pendingArchiveAt) {
                     pushToPermanentHistory(act, act.adminNote || '');
                     removedIds.push(act.id);
@@ -1448,7 +1450,6 @@
                 return;
             }
 
-            // Sinkronkan data terbaru dari Supabase sebelum mengecek nama agar akurat antar-device
             if (supabaseClient) {
                 await loadFromSupabase(true);
             }
@@ -1828,6 +1829,7 @@
             act.actualEnd = Date.now();
             act.status = 'stopped_by_user';
 
+            // Langsung masuk ke riwayat permanen otomatis & keluar dari kehadiran aktif
             pushToPermanentHistory(act, 'Dihentikan mandiri oleh pengunjung');
             activities.splice(actIdx, 1);
 
@@ -2290,6 +2292,7 @@
             const staffName = staff ? staff.fullName : 'Admin';
             const removedActIds = activities.filter(a => a.userId === targetUser.id).map(a => a.id);
 
+            // Hapus aktivitas aktif milik anggota yang dihapus jika ada
             activities = activities.filter(a => a.userId !== targetUser.id);
             if (currentUserId === targetUser.id) {
                 currentUserId = null;
@@ -2761,14 +2764,12 @@
         }
 
         window.addEventListener('DOMContentLoaded', async () => {
-            // Muat data terbaru dari Supabase terlebih dahulu sebelum mengevaluasi status tutup otomatis
             await loadFromSupabase();
 
             syncUsersOnlineStatus();
             updateClockAndAutoStatus();
             setInterval(updateClockAndAutoStatus, 1000);
 
-            // Polling otomatis setiap 4 detik agar tetap sinkron antar-device walau Realtime belum diaktifkan
             setInterval(() => {
                 if (!document.hidden) {
                     loadFromSupabase(true);
